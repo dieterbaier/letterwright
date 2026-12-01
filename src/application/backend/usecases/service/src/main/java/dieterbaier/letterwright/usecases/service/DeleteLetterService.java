@@ -11,6 +11,7 @@ import dieterbaier.letterwright.usecases.out.Permissions;
 import dieterbaier.letterwright.usecases.out.DocumentStore;
 import dieterbaier.letterwright.usecases.out.DeletionRules;
 import dieterbaier.letterwright.usecases.out.LetterRepository;
+import dieterbaier.letterwright.usecases.out.RemoveOutcome;
 import java.time.Clock;
 
 /**
@@ -18,7 +19,10 @@ import java.time.Clock;
  * and a forbidden letter all yield the same {@code Unknown} (QS-009).
  *
  * <p>A hard deletion removes the letter first, then its PDF. If removing the PDF fails, the PDF is left without a
- * letter; the other way round, a letter would remain whose PDF is missing.
+ * letter; the other way round, a letter would remain whose PDF is missing. A PDF that is already missing does not
+ * stop the deletion, also not when it is repeated after an unclear outcome. If the store keeps the PDF, the result
+ * is {@code Blocked}, and the letter is already removed in the transaction: the inbound boundary rolls back on
+ * {@code Blocked}, like on an exception, so that the letter is kept (ADR-025).
  */
 public final class DeleteLetterService implements DeleteLetter {
 
@@ -50,8 +54,11 @@ public final class DeleteLetterService implements DeleteLetter {
         return switch (deletionRules.decide(user, found)) {
             case DeletionDecision.Hard hard -> {
                 letters.remove(found.id());
-                documents.remove(found.document());
-                yield new DeletionResult.Deleted();
+                yield switch (documents.remove(found.document())) {
+                    case RemoveOutcome.Removed removed -> new DeletionResult.Deleted();
+                    case RemoveOutcome.Missing missing -> new DeletionResult.Deleted();
+                    case RemoveOutcome.NotRemoved kept -> new DeletionResult.Blocked(kept.reason());
+                };
             }
             case DeletionDecision.Logical logical -> {
                 letters.replace(found.logicallyDeleted(clock.instant()));

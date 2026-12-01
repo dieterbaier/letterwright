@@ -34,4 +34,16 @@ public sealed interface DownloadResult {
      * indistinguishable (QS-009).
      */
     record Unknown() implements DownloadResult {}
+
+    /**
+     * The letter exists and the user may download it, but the document store confirms that its PDF is missing, for
+     * example because the host's DMS deleted it (ADR-025).
+     */
+    record PdfMissing() implements DownloadResult {}
+
+    /**
+     * The document store delivers bytes with a checksum other than when saving. They are not delivered, because the
+     * library hands out only the PDF that was checked (ADR-007, QS-008).
+     */
+    record PdfChanged() implements DownloadResult {}
 }

@@ -13,11 +13,14 @@ class DownloadResultTest {
     /** This is how an inbound adapter tells the results apart; the compiler checks that none is missing. */
     @Test
     void everyResultIsDistinguishable() {
-        assertThat(Stream.of(new DownloadResult.Delivered(LETTER, PDF.clone()), new DownloadResult.Unknown())
+        assertThat(Stream.of(new DownloadResult.Delivered(LETTER, PDF.clone()), new DownloadResult.Unknown(),
+                new DownloadResult.PdfMissing(), new DownloadResult.PdfChanged())
                 .map(result -> switch (result) {
                     case DownloadResult.Delivered delivered -> 200;
                     case DownloadResult.Unknown unknown -> 404;
-                })).containsExactly(200, 404);
+                    case DownloadResult.PdfMissing missing -> 410;
+                    case DownloadResult.PdfChanged changed -> 500;
+                })).containsExactly(200, 404, 410, 500);
     }
 
     @Test

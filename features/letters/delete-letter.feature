@@ -6,7 +6,8 @@ Feature: Delete letter
   host's deletion policy (RB-10, ADR-007): hard together with the PDF, logically
   while keeping the PDF, or not at all. The library asks it only after the host has
   allowed the deletion. A letter the user may not delete does not exist for them
-  (QS-009).
+  (QS-009). The PDF can lie in the host's DMS, which can refuse to remove it or
+  confirm that it is already missing (ADR-025).
 
   Background:
     Given a letter is saved for customer 4711
@@ -26,6 +27,21 @@ Feature: Delete letter
     And the letter is saved as logically deleted
     And the PDF is still stored
     And the letter no longer appears in the list
+
+  Scenario: If the document store keeps the PDF, the deletion is blocked
+    Given the deletion policy decides "hard"
+    And the document store refuses to remove the PDF with the reason "Retention lock in the DMS"
+    When Erika deletes the letter
+    Then the deletion is blocked with the reason "Retention lock in the DMS"
+    And the PDF is still stored
+    # That the letter is kept is the rollback of the transaction; it is verified with the persistence (#93).
+
+  Scenario: A missing PDF does not stop a hard deletion
+    Given the deletion policy decides "hard"
+    And the document store confirms that the PDF of the letter is missing
+    When Erika deletes the letter
+    Then the letter is deleted
+    And the letter is removed
 
   Scenario: A blocked deletion names the reason
     Given the deletion policy blocks with the reason "Retention period until 2036"
