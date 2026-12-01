@@ -1,6 +1,7 @@
 package dieterbaier.letterwright.usecases.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import dieterbaier.letterwright.domain.model.UserId;
 import dieterbaier.letterwright.domain.model.BusinessReference;
@@ -69,6 +70,48 @@ class DeleteLetterServiceTest {
                 .list(ERIKA, CUSTOMER_4711, new PageRequest(0, 20));
         assertThat(list.page().entries()).isEmpty();
         assertThat(list.page().total()).isZero();
+    }
+
+    @Test
+    void ifTheDocumentStoreKeepsThePdfTheDeletionIsBlocked() {
+        policy.decision = DeletionDecision.hard();
+        documents.refuseRemoval("Retention lock in the DMS");
+
+        var result = deletion.delete(ERIKA, reminder.id());
+
+        assertThat(result).isEqualTo(new DeletionResult.Blocked("Retention lock in the DMS"));
+        assertThat(documents.stored).as("PDF still stored").containsKey(reminder.document());
+        assertThat(documents.removalRequested).containsExactly(reminder.document());
+    }
+
+    @Test
+    void aMissingPdfDoesNotStopAHardDeletion() {
+        policy.decision = DeletionDecision.hard();
+        documents.stored.remove(reminder.document());
+
+        var result = deletion.delete(ERIKA, reminder.id());
+
+        assertThat(result).isEqualTo(new DeletionResult.Deleted());
+        assertThat(letters.withId(reminder.id())).as("letter removed").isEmpty();
+    }
+
+    @Test
+    void aTechnicalErrorOfTheStoreIsAnError() {
+        policy.decision = DeletionDecision.hard();
+        documents.failRemoval();
+
+        assertThatIllegalStateException().isThrownBy(() -> deletion.delete(ERIKA, reminder.id()))
+                .withMessage("Timeout of the document store");
+    }
+
+    @Test
+    void aLogicalDeletionDoesNotTouchTheStore() {
+        policy.decision = DeletionDecision.logical();
+        documents.failRemoval();
+
+        deletion.delete(ERIKA, reminder.id());
+
+        assertThat(documents.removalRequested).isEmpty();
     }
 
     @Test

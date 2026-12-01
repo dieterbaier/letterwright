@@ -21,12 +21,15 @@ import dieterbaier.letterwright.usecases.out.DocumentStore;
 import dieterbaier.letterwright.usecases.out.Conformance;
 import dieterbaier.letterwright.usecases.out.ConformanceChecker;
 import dieterbaier.letterwright.usecases.out.PlaceholderDataSource;
+import dieterbaier.letterwright.usecases.out.RemoveOutcome;
 import dieterbaier.letterwright.usecases.out.Renderer;
 import dieterbaier.letterwright.usecases.out.LetterRepository;
 import dieterbaier.letterwright.usecases.out.SaveOutcome;
 import dieterbaier.letterwright.usecases.out.SaveCallback;
 import dieterbaier.letterwright.usecases.out.SnapshotStore;
 import dieterbaier.letterwright.usecases.out.TemplateRepository;
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -38,8 +41,13 @@ import java.util.Optional;
  *
  * <p>It reports a newly created letter to the host's {@link SaveCallback} before the commit (ADR-023). The wiring
  * decides which callback applies: via the Java API there is none.
+ *
+ * <p>Removing a losing PDF is only a cleanup. If the store keeps the PDF or fails, the result of saving stays the same;
+ * the PDF is left orphaned for the host to clean up, and a warning is logged (ADR-025).
  */
 public final class SaveLetterService implements SaveLetter {
+
+    private static final Logger LOG = System.getLogger(SaveLetterService.class.getName());
 
     private final SnapshotStore snapshots;
     private final TemplateRepository templates;
@@ -107,30 +115,51 @@ public final class SaveLetterService implements SaveLetter {
     }
 
     private SaveResult save(UserId user, Snapshot snapshot, byte[] pdf, Instant now) {
-        DocumentReference document = documents.put(pdf);
-        LetterFromSnapshot creation =
-                Letter.fromSnapshot(LetterId.generate(), snapshot, document, Checksum.of(pdf), now);
+        // The ID exists before the PDF, so that the store can file the PDF with its letter.
+        LetterId id = LetterId.generate();
+        DocumentReference document =
+                documents.put(pdf, id, snapshot.reference(), snapshot.letterTemplate(), now);
+        LetterFromSnapshot creation = Letter.fromSnapshot(id, snapshot, document, Checksum.of(pdf), now);
         // If save throws, the outcome is uncertain; the PDF stays because a letter may refer to it.
         return switch (letters.save(creation)) {
             case SaveOutcome.Saved saved -> afterCreation(user, creation.letter());
             case SaveOutcome.SnapshotNoLongerExists removed -> {
                 // A new preview has replaced the snapshot in the meantime; nothing was saved for certain.
-                documents.remove(document);
+                removeLosing(document, id);
                 yield new SaveResult.SnapshotUnknown();
             }
             case SaveOutcome.SnapshotAlreadyConsumed already -> {
                 // A concurrent request was faster; its PDF counts, nothing refers to this one for certain.
-                documents.remove(document);
+                removeLosing(document, id);
                 yield already.existing().isVisible()
                         ? new SaveResult.AlreadySaved(already.existing())
                         : new SaveResult.SnapshotUnknown();
             }
             case SaveOutcome.LetterRemoved removed -> {
                 // The letter of the faster request is already deleted; nothing refers to this PDF for certain.
-                documents.remove(document);
+                removeLosing(document, id);
                 yield new SaveResult.SnapshotUnknown();
             }
         };
+    }
+
+    /**
+     * Catches every exception on purpose: nothing was saved for certain, and a failing cleanup must not turn that
+     * result into an error for the user. The log names the letter ID that was never used, not the business reference.
+     */
+    private void removeLosing(DocumentReference document, LetterId id) {
+        try {
+            switch (documents.remove(document)) {
+                case RemoveOutcome.Removed removed -> { }
+                case RemoveOutcome.Missing missing -> { }
+                case RemoveOutcome.NotRemoved kept -> LOG.log(Level.WARNING,
+                        "The PDF for the unsaved letter {0} stays orphaned; the document store keeps it: {1}",
+                        id.value(), kept.reason());
+            }
+        } catch (RuntimeException error) {
+            LOG.log(Level.WARNING, "The PDF for the unsaved letter " + id.value()
+                    + " stays orphaned; removing it failed", error);
+        }
     }
 
     /**

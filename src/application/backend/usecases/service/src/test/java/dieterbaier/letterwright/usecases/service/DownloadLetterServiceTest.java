@@ -80,8 +80,36 @@ class DownloadLetterServiceTest {
     void aChangedPdfIsNotDelivered() {
         documents.stored.put(reminder.document(), "%PDF changed".getBytes(StandardCharsets.UTF_8));
 
+        var result = retrieval.load(ERIKA, reminder.id());
+
+        assertThat(result).isEqualTo(new DownloadResult.PdfChanged());
+    }
+
+    @Test
+    void aMissingPdfIsReported() {
+        documents.stored.remove(reminder.document());
+
+        var result = retrieval.load(ERIKA, reminder.id());
+
+        assertThat(result).isEqualTo(new DownloadResult.PdfMissing());
+        assertThat(documents.read).isEqualTo(1);
+    }
+
+    @Test
+    void aMissingPdfStaysHiddenFromAUserWhoMayNotDownloadTheLetter() {
+        documents.stored.remove(reminder.document());
+
+        var result = retrieval.load(MAX, reminder.id());
+
+        assertThat(result).isEqualTo(new DownloadResult.Unknown());
+        assertThat(documents.read).isZero();
+    }
+
+    @Test
+    void aTechnicalErrorOfTheStoreIsAnError() {
+        documents.failReading();
+
         assertThatIllegalStateException().isThrownBy(() -> retrieval.load(ERIKA, reminder.id()))
-                .withMessageContaining("checksum")
-                .withMessageNotContaining("4711");
+                .withMessage("Timeout of the document store");
     }
 }

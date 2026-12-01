@@ -8,7 +8,10 @@ public sealed interface DeletionResult {
     /** The letter is gone for the user; the deletion policy decided whether it was hard or logically deleted. */
     record Deleted() implements DeletionResult {}
 
-    /** The host's deletion policy blocks the deletion; the reason is meant for the user. */
+    /**
+     * The host's deletion policy blocks the deletion, or the document store refuses to remove the PDF of a hard
+     * deleted letter (ADR-025). The reason is meant for the user.
+     */
     record Blocked(String reason) implements DeletionResult {
 
         public Blocked {

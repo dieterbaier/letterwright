@@ -27,8 +27,10 @@ final class SavedLetters {
 
     Letter save(BusinessReference reference, Instant created) {
         byte[] pdf = ("%PDF " + reference.id() + " " + created).getBytes(StandardCharsets.UTF_8);
-        return letters.store(Letter.restore(LetterId.generate(), SnapshotId.generate(), reference, letterhead,
-                reminder, documents.put(pdf), Checksum.of(pdf), created, new LetterState.Visible()));
+        LetterId id = LetterId.generate();
+        return letters.store(Letter.restore(id, SnapshotId.generate(), reference, letterhead, reminder,
+                documents.put(pdf, id, reference, reminder, created), Checksum.of(pdf), created,
+                new LetterState.Visible()));
     }
 
     Letter deleteLogically(Letter existing, Instant at) {

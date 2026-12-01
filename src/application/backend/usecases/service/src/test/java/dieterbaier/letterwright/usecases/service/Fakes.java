@@ -20,8 +20,11 @@ import dieterbaier.letterwright.domain.model.template.Letterhead;
 import dieterbaier.letterwright.domain.model.template.LetterTemplate;
 import dieterbaier.letterwright.domain.model.template.TemplateId;
 import dieterbaier.letterwright.domain.model.template.TemplateVersion;
+import dieterbaier.letterwright.domain.model.template.VersionReference;
 import dieterbaier.letterwright.usecases.out.Permissions;
 import dieterbaier.letterwright.usecases.out.DocumentStore;
+import dieterbaier.letterwright.usecases.out.ReadOutcome;
+import dieterbaier.letterwright.usecases.out.RemoveOutcome;
 import dieterbaier.letterwright.usecases.out.ReplaceOutcome;
 import dieterbaier.letterwright.usecases.out.Conformance;
 import dieterbaier.letterwright.usecases.out.ConformanceChecker;
@@ -289,34 +292,72 @@ final class Fakes {
         }
     }
 
+    /**
+     * Stores in a map. {@link #reading} and {@link #removal} decide how reading and removing end, by default as the
+     * store would: found or removed, or missing if there is no PDF. Removing can also be refused, and both can throw.
+     */
     static final class Documents implements DocumentStore {
 
         final Map<DocumentReference, byte[]> stored = new LinkedHashMap<>();
+        final List<Filing> filed = new ArrayList<>();
+        final List<DocumentReference> removalRequested = new ArrayList<>();
+        Function<DocumentReference, ReadOutcome> reading = this::readIfStored;
+        Function<DocumentReference, RemoveOutcome> removal = this::removeIfStored;
         int number;
         int read;
 
         @Override
-        public DocumentReference put(byte[] pdf) {
-            var reference = new DocumentReference("store/" + ++number);
-            stored.put(reference, pdf);
-            return reference;
+        public DocumentReference put(byte[] pdf, LetterId letter, BusinessReference reference,
+                VersionReference letterTemplate, Instant created) {
+            var document = new DocumentReference("store/" + ++number);
+            stored.put(document, pdf.clone());
+            filed.add(new Filing(document, letter, reference, letterTemplate, created));
+            return document;
         }
 
         @Override
-        public byte[] read(DocumentReference document) {
+        public ReadOutcome read(DocumentReference document) {
             read++;
-            byte[] pdf = stored.get(document);
-            if (pdf == null) {
-                throw new IllegalStateException("No PDF for " + document.value());
-            }
-            return pdf.clone();
+            return reading.apply(document);
         }
 
         @Override
-        public void remove(DocumentReference document) {
-            stored.remove(document);
+        public RemoveOutcome remove(DocumentReference document) {
+            removalRequested.add(document);
+            return removal.apply(document);
+        }
+
+        /** The store keeps every PDF with this reason. */
+        void refuseRemoval(String reason) {
+            removal = document -> new RemoveOutcome.NotRemoved(reason);
+        }
+
+        /** Every read fails like a timeout of the DMS. */
+        void failReading() {
+            reading = document -> {
+                throw new IllegalStateException("Timeout of the document store");
+            };
+        }
+
+        /** Every removal fails like a timeout of the DMS. */
+        void failRemoval() {
+            removal = document -> {
+                throw new IllegalStateException("Timeout of the document store");
+            };
+        }
+
+        private ReadOutcome readIfStored(DocumentReference document) {
+            byte[] pdf = stored.get(document);
+            return pdf == null ? new ReadOutcome.Missing() : new ReadOutcome.Found(pdf);
+        }
+
+        private RemoveOutcome removeIfStored(DocumentReference document) {
+            return stored.remove(document) == null ? new RemoveOutcome.Missing() : new RemoveOutcome.Removed();
         }
     }
+
+    record Filing(DocumentReference document, LetterId letter, BusinessReference reference,
+            VersionReference letterTemplate, Instant created) {}
 
     /**
      * Behaves like the persistence: saving the letter and consuming the snapshot happen in one step and only with an

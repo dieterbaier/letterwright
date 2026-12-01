@@ -30,7 +30,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -55,6 +57,8 @@ class SaveLetterServiceTest {
     private final Fakes.LetterStore letters = new Fakes.LetterStore(snapshots);
     private final Fakes.Callback callback = new Fakes.Callback();
     private final Fakes.StoppedClock clock = new Fakes.StoppedClock(PREVIEW);
+    @RegisterExtension
+    final CapturedLog log = new CapturedLog(SaveLetterService.class);
     private final CreatePreviewService preview = new CreatePreviewService(templates, host, host, renderer, snapshots, clock);
     private final SaveLetterService saving = new SaveLetterService(snapshots, templates, host, host, renderer,
             checker, documents, letters, callback, clock);
@@ -88,6 +92,8 @@ class SaveLetterServiceTest {
         byte[] pdf = documents.stored.get(saved.document());
         assertThat(new String(pdf, StandardCharsets.UTF_8)).isEqualTo("<header/><p>Erika Mustermann GmbH</p>");
         assertThat(saved.pdfChecksum()).isEqualTo(Checksum.of(pdf));
+        assertThat(documents.filed).as("filed with the letter it belongs to").containsExactly(new Fakes.Filing(
+                saved.document(), saved.id(), CUSTOMER_4711, snapshot.letterTemplate(), clock.now));
     }
 
     @Test
@@ -284,8 +290,10 @@ class SaveLetterServiceTest {
     void ifTheLetterOfAConcurrentRequestIsDeletedNothingIsSaved(String kind) {
         // Given: a second request saves the same preview, and its letter is deleted before this one saves
         byte[] pdfOfTheSecond = {1};
-        LetterFromSnapshot ofTheSecondRequest = Letter.fromSnapshot(LetterId.generate(),
-                snapshots.load(previewOfErika).orElseThrow(), documents.put(pdfOfTheSecond),
+        LetterId second = LetterId.generate();
+        Snapshot snapshot = snapshots.load(previewOfErika).orElseThrow();
+        LetterFromSnapshot ofTheSecondRequest = Letter.fromSnapshot(second, snapshot,
+                documents.put(pdfOfTheSecond, second, CUSTOMER_4711, snapshot.letterTemplate(), clock.now),
                 Checksum.of(pdfOfTheSecond), clock.now);
         letters.before = () -> {
             letters.adopt(ofTheSecondRequest);
@@ -299,6 +307,75 @@ class SaveLetterServiceTest {
         assertThat(letters.saved.values()).noneMatch(Letter::isVisible);
         assertThat(documents.stored.keySet()).as("only the PDF of a logically deleted letter remains")
                 .isSubsetOf(ofTheSecondRequest.letter().document());
+    }
+
+    // Removing a losing PDF (ADR-021, ADR-025): a refusal or an error of the store does not hide the result.
+
+    /** How the concurrent request makes this one lose, and what this one then reports. */
+    enum LosingPath { SNAPSHOT_NO_LONGER_EXISTS, SNAPSHOT_ALREADY_CONSUMED, LETTER_REMOVED }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(LosingPath.class)
+    void ifTheStoreKeepsTheLosingPdfTheResultOfSavingStays(LosingPath path) {
+        Optional<Letter> faster = lose(path, () -> documents.refuseRemoval("Retention lock in the DMS"));
+
+        var result = saving.save(ERIKA, previewOfErika);
+
+        assertLostWithOrphanedPdf(path, result, faster);
+        assertThat(log.records).singleElement().satisfies(record -> {
+            assertThat(record.getLevel()).isEqualTo(java.util.logging.Level.WARNING);
+            assertThat(record.getMessage()).contains("orphaned");
+            assertThat(record.getParameters()).contains("Retention lock in the DMS");
+        });
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(LosingPath.class)
+    void ifRemovingTheLosingPdfFailsTheResultOfSavingStays(LosingPath path) {
+        Optional<Letter> faster = lose(path, documents::failRemoval);
+
+        var result = saving.save(ERIKA, previewOfErika);
+
+        assertLostWithOrphanedPdf(path, result, faster);
+        assertThat(log.records).singleElement().satisfies(record -> {
+            assertThat(record.getLevel()).isEqualTo(java.util.logging.Level.WARNING);
+            assertThat(record.getMessage()).contains("orphaned").doesNotContain("4711");
+            assertThat(record.getThrown()).hasMessage("Timeout of the document store");
+        });
+    }
+
+    /**
+     * A concurrent request makes this one lose on the given path; only afterwards does the store change its
+     * behaviour, so that the concurrent request itself is unaffected. Returns the letter of the faster request, if
+     * it remains.
+     */
+    private Optional<Letter> lose(LosingPath path, Runnable storeBehaviour) {
+        LetterFromSnapshot faster = Letter.fromSnapshot(LetterId.generate(),
+                snapshots.load(previewOfErika).orElseThrow(), new DocumentReference("store/faster"),
+                Checksum.of(new byte[] {1}), clock.now);
+        letters.before = () -> {
+            switch (path) {
+                case SNAPSHOT_NO_LONGER_EXISTS -> preview.update(ERIKA, CUSTOMER_4711, reminder.id(), previewOfErika);
+                case SNAPSHOT_ALREADY_CONSUMED -> letters.adopt(faster);
+                case LETTER_REMOVED -> {
+                    letters.adopt(faster);
+                    letters.remove(faster.letter().id());
+                }
+            }
+            storeBehaviour.run();
+        };
+        return path == LosingPath.SNAPSHOT_ALREADY_CONSUMED ? Optional.of(faster.letter()) : Optional.empty();
+    }
+
+    private void assertLostWithOrphanedPdf(LosingPath path, SaveResult result, Optional<Letter> faster) {
+        assertThat(result).isEqualTo(switch (path) {
+            case SNAPSHOT_NO_LONGER_EXISTS, LETTER_REMOVED -> new SaveResult.SnapshotUnknown();
+            case SNAPSHOT_ALREADY_CONSUMED -> new SaveResult.AlreadySaved(faster.orElseThrow());
+        });
+        Fakes.Filing own = documents.filed.getFirst();
+        assertThat(documents.removalRequested).containsExactly(own.document());
+        assertThat(documents.stored).as("orphaned PDF").containsKey(own.document());
+        assertThat(letters.saved.values()).noneMatch(letter -> letter.id().equals(own.letter()));
     }
 
     // Letter save callback (letter-save-callback.feature)

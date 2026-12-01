@@ -10,11 +10,12 @@ import dieterbaier.letterwright.usecases.in.DownloadLetter;
 import dieterbaier.letterwright.usecases.out.Permissions;
 import dieterbaier.letterwright.usecases.out.DocumentStore;
 import dieterbaier.letterwright.usecases.out.LetterRepository;
+import dieterbaier.letterwright.usecases.out.ReadOutcome;
 
 /**
- * A non-existent, a logically deleted and a forbidden letter all yield the same {@code Unknown} (QS-009). It delivers
- * the PDF only with the checksum from saving; if the checksum differs, the stored data is corrupt and it delivers
- * nothing (QS-008).
+ * A non-existent, a logically deleted and a forbidden letter all yield the same {@code Unknown} (QS-009). Only then
+ * does it read the PDF, so a missing or changed PDF tells nothing to a user who may not download the letter. It
+ * delivers the PDF only with the checksum from saving (QS-008).
  */
 public final class DownloadLetterService implements DownloadLetter {
 
@@ -33,16 +34,16 @@ public final class DownloadLetterService implements DownloadLetter {
         return letters.load(id)
                 .filter(Letter::isVisible)
                 .filter(found -> permissions.may(user, LetterAction.DOWNLOAD, found.reference()))
-                .<DownloadResult>map(this::deliver)
+                .map(this::deliver)
                 .orElseGet(DownloadResult.Unknown::new);
     }
 
-    private DownloadResult.Delivered deliver(Letter found) {
-        byte[] pdf = documents.read(found.document());
-        if (!Checksum.of(pdf).equals(found.pdfChecksum())) {
-            throw new IllegalStateException(
-                    "The PDF of letter " + found.id().value() + " does not match the saved checksum");
-        }
-        return new DownloadResult.Delivered(found, pdf);
+    private DownloadResult deliver(Letter found) {
+        return switch (documents.read(found.document())) {
+            case ReadOutcome.Missing missing -> new DownloadResult.PdfMissing();
+            case ReadOutcome.Found read -> Checksum.of(read.pdf()).equals(found.pdfChecksum())
+                    ? new DownloadResult.Delivered(found, read.pdf())
+                    : new DownloadResult.PdfChanged();
+        };
     }
 }

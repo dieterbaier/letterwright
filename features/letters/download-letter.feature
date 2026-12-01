@@ -4,7 +4,8 @@
 Feature: Download letter
   A clerk downloads the PDF of a saved letter. They get exactly the PDF that was
   checked when saving (ADR-007, QS-008). A letter they may not download does not
-  exist for them (QS-009).
+  exist for them (QS-009). The PDF can lie in the host's DMS, where it can be
+  missing or changed; then the download says so and delivers nothing (ADR-025).
 
   Background:
     Given a letter is saved for customer 4711
@@ -35,4 +36,17 @@ Feature: Download letter
   Scenario: A changed PDF is not delivered
     Given the document store delivers other bytes than when saving
     When Erika downloads the letter
-    Then the download fails with an error
+    Then the PDF is reported as changed
+    And no PDF is delivered
+
+  Scenario: A missing PDF is reported
+    Given the document store confirms that the PDF of the letter is missing
+    When Erika downloads the letter
+    Then the PDF is reported as missing
+    And no PDF is delivered
+
+  Scenario: A missing PDF stays hidden from a user who may not download the letter
+    Given the document store confirms that the PDF of the letter is missing
+    And Max may not download the letters for customer 4711
+    When Max downloads the letter
+    Then the letter is unknown
