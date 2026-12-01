@@ -125,7 +125,8 @@ deleted, a retry finds nothing anymore and gets “snapshot unknown”. The same
 applies to a concurrent request whose snapshot is recognized as consumed only
 after the deletion; it removes its PDF. If the document store keeps this PDF or
 fails to remove it, the result of saving stays the same; the PDF is left
-orphaned, and a warning is logged
+orphaned, and a warning names only the unused ID of the letter, not the
+store's reason or error, which can contain business references
 (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]). The behavior is specified
 in `features/letters/save-letter.feature`.
 
@@ -212,7 +213,11 @@ are all the same “unknown” for the user; the deletion policy is then not ask
 When hard deleting, first the letter is removed, then its PDF: if removing the
 PDF fails, a PDF without a letter remains instead of a letter without a PDF. If
 the document store confirms that the PDF is already missing, the letter is
-deleted all the same, also when the deletion is repeated. If the store keeps
+deleted all the same. This keeps a repeated deletion idempotent, while its
+result can change: if the letter still exists, for example after a rollback,
+and the store reports the PDF as missing, the result is “deleted”; if the letter
+is already removed, the lookup before the deletion finds nothing and the result
+is “unknown”. If the store keeps
 the PDF, for example because of a retention lock in the host's DMS, the deletion
 is blocked with the store's reason and the transaction rolls back, so the letter
 is kept (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]). A
