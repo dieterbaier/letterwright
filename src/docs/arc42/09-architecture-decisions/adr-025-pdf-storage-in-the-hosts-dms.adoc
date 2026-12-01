@@ -129,6 +129,16 @@ from all three.
 ** An exception rolls back as well.
 +
 A logical deletion does not touch the storage.
++
+Addendum 2026-12-01 (#92, #93): If the storage reported “removed” or
+“missing” and the transaction then rolls back, the letter is back while its
+PDF is gone. The library marks it as “PDF missing” immediately after this
+transaction has ended, in a new transaction. If the deletion runs inside a
+transaction of the host, the end of that transaction counts. This covers a
+failed commit of the library's own transaction as well as an explicit
+rollback of a surrounding transaction; in both cases the mark is stored
+before the next download. After a technical error of the DMS the state of the
+PDF is unclear, and the library sets no mark.
 * *A letter without PDF is a tolerated exception:* The host may delete a PDF
   outside the library by its own rules. A successful removal in the DMS cannot
   be undone by a later rollback of the database, not even within a surrounding
@@ -138,17 +148,18 @@ A logical deletion does not touch the storage.
   An admin view shows them separately, so that authorized users can clean up
   the letter or, if the DMS allows it, restore the original. The library does
   not render a PDF again; the stored checksum is enough to check a restored
-  original. The overview does not query the storage per letter; a bulk query or
-  an index of the DMS are possible ways and are decided in the implementation.
-  Temporarily failing access to the DMS is not treated as missing. A PDF can
+  original. The overview does not query the storage; it filters by a mark on
+  the letter (addendum below). Temporarily failing access to the DMS is not
+  treated as missing. A PDF can
   disappear after the list was shown, so the download still reports a defined
   outcome. A public strategy interface for the display policy follows only with
   a concrete need.
 +
 Addendum 2026-12-01 (#92): The availability comes from a *mark on the
 letter*, not from queries to the DMS while displaying. The library marks a
-letter as “PDF missing” when loading or removing reports “missing”; a
-technical error does not mark. The host can report a missing PDF through an
+letter as “PDF missing” when loading reports “missing”, and after a rollback
+of a hard deletion as described under “Deletion is triggered in the
+library”; a technical error does not mark. The host can report a missing PDF through an
 operation of the Java API. A successful load with a matching checksum lifts
 the mark, so a restored original becomes visible again. The letter list gets
 a filter (hide, include, only marked) that is applied in the database after
@@ -163,11 +174,17 @@ and `DeletionPolicy`. The contract of `DocumentStorage` does not change.
   up by the host. A PDF whose key no letter refers to is orphaned.
 +
 Addendum 2026-12-01 (#91): The host detects orphaned PDFs through an
-operation of the Java API that answers whether a letter with a given ID
-exists; the host knows the ID from storing. A PDF counts as orphaned only if
-no such letter exists and it is older than a grace period that the host
-chooses above its transaction timeout. This keeps saves still in progress
-from being treated as orphaned. A veto or a technical error while removing a
+operation of the Java API that answers whether a persisted letter refers to
+a given key of its storage. The check is bound to the key, not to the ID of
+the letter, because the library cannot rule out that one ID ends up with
+several objects in the DMS, for example when the host repeats a store call
+itself. Logically deleted letters count as referring, because a logical
+deletion keeps the PDF. The query is a system query: it does not depend on
+the authorization or visibility of the calling context. It answers only
+“referenced” or “not referenced”; an error is an exception and never a
+release for deletion. A PDF counts as orphaned only if it is not referenced
+and older than a grace period that the host chooses above its transaction
+timeout. This keeps saves still in progress from being treated as orphaned. A veto or a technical error while removing a
 losing PDF does not hide the original result of saving (#90).
 * *Deletion triggered by the host* (for example after a retention period) is
   not part of this decision. If it is needed, it comes as an operation of the
@@ -291,8 +308,10 @@ the DMS are the goal of #60; the owner confirmed this in the review of PR #89.
 * A hard deletion calls the DMS inside the library's transaction. A slow DMS
   holds the transaction open.
 * If the database rolls back after the DMS has removed the PDF, a letter
-  without a PDF remains. It is hidden in the overview and shown in the admin
-  view.
+  without a PDF remains. The library marks it in a new transaction right after
+  the rolled-back one has ended; from then on it is hidden in the overview and
+  shown in the admin view. If storing the mark fails, the letter stays visible
+  until the next confirmed “missing”, for example on download.
 
 ==== Neutral or Follow-Up
 
