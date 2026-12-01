@@ -123,14 +123,21 @@ replaces it or it expires. A PDF that is not conformant or cannot be checked is
 not saved (fail-closed). If the letter has meanwhile been hard or logically
 deleted, a retry finds nothing anymore and gets “snapshot unknown”. The same
 applies to a concurrent request whose snapshot is recognized as consumed only
-after the deletion; it removes its PDF. The behavior is specified in
-`features/letters/save-letter.feature`.
+after the deletion; it removes its PDF. If the document store keeps this PDF or
+fails to remove it, the result of saving stays the same; the PDF is left
+orphaned, and a warning is logged
+(xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]). The behavior is specified
+in `features/letters/save-letter.feature`.
 
 Downloading delivers the PDF only if its SHA-256 checksum matches the one from
 saving
-(xref:qs-008-unveraenderliche-schreiben[QS-008]). If it differs, the stored data
-is defective: the download fails with a technical error instead of delivering a
-changed PDF. A non-existent, a logically deleted and a not allowed letter are
+(xref:qs-008-unveraenderliche-schreiben[QS-008]). If it differs, the download
+reports a changed PDF and delivers nothing. If the document store confirms that
+the PDF is missing, for example because the host's DMS deleted it, the download
+reports a missing PDF
+(xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]). Both are reported only to
+a user who may download the letter; a technical error of the store stays an
+error. A non-existent, a logically deleted and a not allowed letter are
 all the same “unknown” for the user (404,
 xref:qs-009-zugriffsschutz-beim-download[QS-009]). The behavior is specified in
 `features/letters/download-letter.feature`.
@@ -203,7 +210,12 @@ The library asks the deletion policy only after the host has allowed the
 deletion. A non-existent, an already logically deleted and a not allowed letter
 are all the same “unknown” for the user; the deletion policy is then not asked.
 When hard deleting, first the letter is removed, then its PDF: if removing the
-PDF fails, a PDF without a letter remains instead of a letter without a PDF. A
+PDF fails, a PDF without a letter remains instead of a letter without a PDF. If
+the document store confirms that the PDF is already missing, the letter is
+deleted all the same, also when the deletion is repeated. If the store keeps
+the PDF, for example because of a retention lock in the host's DMS, the deletion
+is blocked with the store's reason and the transaction rolls back, so the letter
+is kept (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]). A
 logically deleted letter keeps its PDF, but appears in no list and can no
 longer be downloaded. The behavior is specified in
 `features/letters/delete-letter.feature`.
