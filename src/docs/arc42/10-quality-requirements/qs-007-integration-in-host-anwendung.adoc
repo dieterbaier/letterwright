@@ -30,16 +30,22 @@ assumptions until confirmed.
 |===
 | Element | Description
 | Source | Developer of a host application
-| Stimulus | Adds the starter and the npm package, implements the placeholder data port and includes the Liquibase changelog.
+| Stimulus | Adds the starter and the npm package, implements the mandatory interfaces `PlaceholderDataProvider` and `DeletionPolicy` and includes the Liquibase changelog.
 | Environment | Existing application with its own database, its own security and possibly JPA.
 | Artifact | Spring Boot starter, SPIs, Liquibase changelog, React components.
 | Response | Preview and save work without having to change the host's existing configuration.
-| Response Measure | Integration in ≤ 1 working day based on the documentation; at most 3 interfaces to implement; no change to the JPA or security configuration except role mapping.
+| Response Measure | Integration in ≤ 1 working day based on the documentation; at most 3 interfaces mandatory for the basic integration (today 2); optional interfaces do not count; no change to the JPA or security configuration except role mapping.
 |===
 
 === Rationale
 
 The package is meant to be integrated into existing applications.
+
+The measure applies to the basic integration. Optional interfaces of the SPI,
+such as `LetterSaveCallback`
+(xref:adr-023-speichern-in-einer-transaktion-des-hosts[ADR-023]) and
+`DocumentStorage` (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]), may
+grow with concrete use cases (owner, review of PR #89, 2026-12-01).
 
 === Assumptions
 

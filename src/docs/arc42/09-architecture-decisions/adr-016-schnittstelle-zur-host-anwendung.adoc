@@ -83,6 +83,10 @@ data types (option 3):
   this ADR: a separate module `api` with its own types and an inbound
   adapter. For this, `spi` gets the optional interface
   `spi.LetterSaveCallback`.
+* Addendum 2026-12-01: With xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]
+  `spi` gets the optional interface `spi.DocumentStorage`. A host with its own
+  DMS stores the PDFs there; `adapter-host` implements the internal port
+  `DocumentStore` on top of it.
 
 The cut:
 

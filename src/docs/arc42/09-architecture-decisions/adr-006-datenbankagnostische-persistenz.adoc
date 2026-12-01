@@ -56,6 +56,9 @@ We propose:
 * **Configurable table prefix** (default `lw_`) to avoid name conflicts.
 * PDFs as **BLOBs** behind the port `DocumentStore`; an object storage adapter
   can follow later.
+  Addendum 2026-12-01: only if the host provides no `DocumentStorage`
+  (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]). The document reference
+  is therefore stored as an opaque text key.
 * **Supported databases** in the MVP: PostgreSQL and MariaDB/MySQL, both
   tested with Testcontainers in CI. H2 only for fast tests.
 
