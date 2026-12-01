@@ -1,0 +1,91 @@
+---
+id: R-010-pdf-changed-or-removed-in-the-hosts-archive
+type: Risk
+title: 'PDF changed or removed in the host''s archive'
+status: proposed
+owner: 'Architecture'
+created: '2026-12-01'
+reviewed: false
+summary: 'When the PDF of a letter lies in the host''s DMS, it can be changed or removed outside the library; the library then detects the deviation only on the next download.'
+tags:
+- risk
+- letters
+- integrity
+- integration
+relations:
+- type: affects
+  target: QS-008-unveraenderliche-schreiben
+  status: proposed
+  rationale: 'A changed PDF breaks byte-identity; a removed PDF can no longer be downloaded.'
+  reviewed: false
+metadata_version: '1.0'
+---
+[[r-010-pdf-changed-or-removed-in-the-hosts-archive]]
+== R-010: PDF Changed or Removed in the Host's Archive
+
+=== Status
+
+Proposed.
+
+This risk was identified with AI assistance while drafting
+xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]. It names a topic for review
+and does not decide risk acceptance.
+
+=== Risk Statement
+
+Because the PDF of a letter lies in the host's DMS when the host provides a
+`DocumentArchive`, the host, its users or its retention jobs can change or
+remove it without the library, leading to letters whose PDF is missing or no
+longer matches the checksum from saving.
+
+=== Assessment
+
+[cols="1,3", options="header"]
+|===
+| Field | Value
+| Likelihood | Unknown. Depends on the DMS and on the host's retention rules.
+| Impact | High. A letter is a business record; a missing or changed PDF cannot be produced again (ADR-007).
+| Priority | Medium.
+| Timeframe | From the first host that uses its own archive.
+| Confidence | Low.
+|===
+
+=== Mitigation Options
+
+* The library keeps the checksum and checks it on every download; a deviation
+  is reported, not delivered.
+* The integration documentation states that the PDF in the DMS must not be
+  changed and that removing it outside the library leaves a letter without PDF.
+* Later: a deletion triggered by the host through the Java API, so that
+  retention jobs delete letter and PDF together.
+* Later: a check run that compares the letters with the archive.
+
+=== Decision or Acceptance
+
+The risk remains under analysis until the accountable owner confirms the
+assessment and mitigation.
+
+=== Impact
+
+include::generated/r-010-pdf-changed-or-removed-in-the-hosts-archive-impact.adoc[leveloffset=+2]
+
+=== Traceability
+
+include::generated/r-010-pdf-changed-or-removed-in-the-hosts-archive-attributes.adoc[]
+
+ifdef::derived_from_description[]
+==== Derived from
+{derived_from_description}
+endif::[]
+
+include::generated/r-010-pdf-changed-or-removed-in-the-hosts-archive-traceability.adoc[leveloffset=+2]
+
+=== Open Questions
+
+* Do the expected hosts let users change or remove documents in their DMS
+  directly?
+
+=== Review Notes
+
+Before the review, likelihood and impact must be agreed with the owner,
+depending on the DMS of the first host.
