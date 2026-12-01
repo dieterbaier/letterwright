@@ -2,10 +2,10 @@
 id: QS-007-integration-in-host-anwendung
 type: QualityScenario
 title: 'Integration into a host application'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-11-14'
-reviewed: false
+reviewed: true
 summary: 'A development team integrates the library into an existing Spring Boot/React application within one working day.'
 tags:
 - quality
@@ -19,10 +19,8 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
-
-The response measure is a reviewable target. Treat uncertain values as
-assumptions until confirmed.
+Accepted on 2026-12-01 by the owner during the review of PR #89
+(issue #60, xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]).
 
 === Scenario
 
@@ -72,5 +70,5 @@ include::generated/qs-007-integration-in-host-anwendung-traceability.adoc[levelo
 
 === Review Notes
 
-Mark this scenario as reviewed only after the measure, environment, and
-stakeholder value are confirmed.
+The owner has confirmed the response measure, environment and stakeholder value
+and accepted the scenario on 2026-12-01 (PR #89).
