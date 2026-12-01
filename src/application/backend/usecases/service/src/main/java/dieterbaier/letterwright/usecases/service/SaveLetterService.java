@@ -28,11 +28,11 @@ import dieterbaier.letterwright.usecases.out.SaveOutcome;
 import dieterbaier.letterwright.usecases.out.SaveCallback;
 import dieterbaier.letterwright.usecases.out.SnapshotStore;
 import dieterbaier.letterwright.usecases.out.TemplateRepository;
-import java.lang.System.Logger;
-import java.lang.System.Logger.Level;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Checks snapshot and permission before evaluating the snapshot's state, so that an unauthorized user does not learn
@@ -47,7 +47,7 @@ import java.util.Optional;
  */
 public final class SaveLetterService implements SaveLetter {
 
-    private static final Logger LOG = System.getLogger(SaveLetterService.class.getName());
+    private static final Logger LOG = LoggerFactory.getLogger(SaveLetterService.class);
 
     private final SnapshotStore snapshots;
     private final TemplateRepository templates;
@@ -145,20 +145,20 @@ public final class SaveLetterService implements SaveLetter {
 
     /**
      * Catches every exception on purpose: nothing was saved for certain, and a failing cleanup must not turn that
-     * result into an error for the user. The log names the letter ID that was never used, not the business reference.
+     * result into an error for the user. The warning names only the letter ID that was never used: the store's reason
+     * and the message of its exception come from the host and can contain business references.
      */
     private void removeLosing(DocumentReference document, LetterId id) {
         try {
             switch (documents.remove(document)) {
                 case RemoveOutcome.Removed removed -> { }
                 case RemoveOutcome.Missing missing -> { }
-                case RemoveOutcome.NotRemoved kept -> LOG.log(Level.WARNING,
-                        "The PDF for the unsaved letter {0} stays orphaned; the document store keeps it: {1}",
-                        id.value(), kept.reason());
+                case RemoveOutcome.NotRemoved kept -> LOG.warn(
+                        "The PDF for the unsaved letter {} stays orphaned; the document store keeps it", id.value());
             }
         } catch (RuntimeException error) {
-            LOG.log(Level.WARNING, "The PDF for the unsaved letter " + id.value()
-                    + " stays orphaned; removing it failed", error);
+            LOG.warn("The PDF for the unsaved letter {} stays orphaned; removing it failed with {}", id.value(),
+                    error.getClass().getName());
         }
     }
 

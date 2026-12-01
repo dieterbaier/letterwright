@@ -317,16 +317,12 @@ class SaveLetterServiceTest {
     @ParameterizedTest(name = "{0}")
     @EnumSource(LosingPath.class)
     void ifTheStoreKeepsTheLosingPdfTheResultOfSavingStays(LosingPath path) {
-        Optional<Letter> faster = lose(path, () -> documents.refuseRemoval("Retention lock in the DMS"));
+        Optional<Letter> faster = lose(path, () -> documents.refuseRemoval("Retention lock for customer 4711"));
 
         var result = saving.save(ERIKA, previewOfErika);
 
         assertLostWithOrphanedPdf(path, result, faster);
-        assertThat(log.records).singleElement().satisfies(record -> {
-            assertThat(record.getLevel()).isEqualTo(java.util.logging.Level.WARNING);
-            assertThat(record.getMessage()).contains("orphaned");
-            assertThat(record.getParameters()).contains("Retention lock in the DMS");
-        });
+        assertWarningWithoutHostData();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -337,10 +333,17 @@ class SaveLetterServiceTest {
         var result = saving.save(ERIKA, previewOfErika);
 
         assertLostWithOrphanedPdf(path, result, faster);
-        assertThat(log.records).singleElement().satisfies(record -> {
-            assertThat(record.getLevel()).isEqualTo(java.util.logging.Level.WARNING);
-            assertThat(record.getMessage()).contains("orphaned").doesNotContain("4711");
-            assertThat(record.getThrown()).hasMessage("Timeout of the document store");
+        assertWarningWithoutHostData();
+    }
+
+    /** The unused letter ID correlates; the store's reason and exception can contain business references. */
+    private void assertWarningWithoutHostData() {
+        String unused = documents.filed.getFirst().letter().value().toString();
+        assertThat(log.events()).singleElement().satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+            assertThat(event.getFormattedMessage()).contains("orphaned", unused)
+                    .doesNotContain("4711", "Retention", "Timeout");
+            assertThat(event.getThrowableProxy()).as("no exception details").isNull();
         });
     }
 
