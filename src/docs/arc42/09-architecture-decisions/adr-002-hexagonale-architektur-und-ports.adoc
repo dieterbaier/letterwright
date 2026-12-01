@@ -69,11 +69,14 @@ We use a **hexagonal architecture** (Ports and Adapters) following DDD:
    deleting.
 ** `DeletionPolicy`: decides whether and how a letter is deleted
    (hard, logically, blocked), see retention periods.
+** Addendum 2026-12-01: optionally `DocumentStorage`, if the host stores the
+   PDFs in its own DMS (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]).
 * **Driven ports** in the module `usecases-out`, implemented only by adapters
   of the library:
 ** Ports for placeholder data, permission and deletion policy in domain terms
    (adapter `adapter-host`, maps to the SPI).
-** `DocumentStore` (adapter, default JDBC/BLOB, later object storage).
+** `DocumentStore` (adapter, default JDBC/BLOB, later object storage; with a
+   `DocumentStorage` of the host, implemented by `adapter-host`, ADR-025).
 ** `TemplateRepository`, `LetterRepository` (adapter JDBC).
 ** `Renderer` and `ConformanceChecker` (adapters, see ADR-004 and ADR-005).
 * **Driving adapters**: REST controllers and Spring Boot auto-configuration.

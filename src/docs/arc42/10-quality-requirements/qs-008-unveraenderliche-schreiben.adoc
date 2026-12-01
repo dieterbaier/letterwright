@@ -32,9 +32,9 @@ assumptions until confirmed.
 | Source | Template manager and host application
 | Stimulus | Change the letterhead, letter template or domain data after a letter was saved.
 | Environment | Normal operation.
-| Artifact | Saved letter and document store.
-| Response | The download returns the original PDF; the metadata name the template versions used.
-| Response Measure | The SHA-256 of the download equals the checksum computed at save time in 100 % of cases.
+| Artifact | Saved letter and document store: the database of the library or, with xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025], the host's DMS.
+| Response | The download returns the original PDF; the metadata name the template versions used. A missing or deviating PDF leads to an outcome of its own and is not delivered.
+| Response Measure | For every delivered PDF, the SHA-256 equals the checksum computed at save time in 100 % of cases.
 |===
 
 === Rationale
@@ -43,7 +43,9 @@ The owner has confirmed that saved PDFs stay unchanged.
 
 === Assumptions
 
-* The document store does not change stored bytes.
+* The database store of the library does not change stored bytes. In the
+  host's DMS this is not guaranteed; the load result detects a missing PDF and
+  the checksum a change of the delivered bytes (R-010).
 
 === Impact
 
