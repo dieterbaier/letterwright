@@ -1,0 +1,311 @@
+---
+id: ADR-025-pdf-storage-in-the-hosts-dms
+type: ADR
+title: 'Where the PDF of a letter is stored when the host has its own DMS'
+status: proposed
+owner: 'Architecture'
+created: '2026-12-01'
+reviewed: false
+summary: 'Proposed: a host with its own DMS provides the optional SPI interface DocumentArchive (store, load, remove). The library then stores the PDF only there and keeps letter metadata and checksum in its own database. Without the interface the library stores PDFs in its database as before. Deletion is triggered in the library; a host-triggered deletion is deferred.'
+derived_from:
+- type: external
+  description: 'Issue #60: storage of letters in the host''s DMS, with a proposal of the owner that is not yet decided'
+  uri: https://github.com/dieterbaier/letterwright/issues/60
+- type: question
+  description: 'Q-ARCH-004, scope of atomicity: an external store needs an explicit path to recovery or cleanup'
+  path: src/docs/doc-005-questions-and-answers.adoc
+  anchor: q-arch-004
+tags:
+- decision
+- letters
+- integration
+- persistence
+relations:
+- type: refines
+  target: ADR-016-schnittstelle-zur-host-anwendung
+  status: proposed
+  rationale: 'Adds a fourth interface to spi, optional like LetterSaveCallback, with its own data types and a mapping in adapter-host.'
+  reviewed: false
+- type: constrains
+  target: ADR-006-datenbankagnostische-persistenz
+  status: proposed
+  rationale: 'PDFs are stored as BLOBs only when the host provides no DocumentArchive. The persistence must store a document reference as an opaque text key, not only as a reference to its own BLOB table.'
+  reviewed: false
+- type: depends_on
+  target: ADR-007-versionierung-und-unveraenderlichkeit
+  status: proposed
+  rationale: 'The library keeps the SHA-256 checksum of every letter in its own database and checks it on every download, also when the PDF lies in the host''s DMS.'
+  reviewed: false
+- type: relates_to
+  target: ADR-021-hoechstens-ein-schreiben-je-snapshot
+  status: proposed
+  rationale: 'The paths of ADR-021 that remove a losing PDF call the archive of the host. Orphaned PDFs in the archive are cleaned up by the host.'
+  reviewed: false
+- type: relates_to
+  target: ADR-023-speichern-in-einer-transaktion-des-hosts
+  status: proposed
+  rationale: 'ADR-023 assigns the cleanup of orphaned PDFs to the document store contract (#60). This ADR assigns it to the host when the PDF lies in its archive.'
+  reviewed: false
+- type: affects
+  target: QS-007-integration-in-host-anwendung
+  status: proposed
+  rationale: 'The mandatory interfaces stay at two. A host that uses all optional interfaces implements five.'
+  reviewed: false
+- type: affects
+  target: QS-008-unveraenderliche-schreiben
+  status: proposed
+  rationale: 'In the host''s archive the library can no longer prevent a change of the PDF, only detect it through the checksum.'
+  reviewed: false
+- type: introduces_risk
+  target: R-010-pdf-changed-or-removed-in-the-hosts-archive
+  status: proposed
+  rationale: 'The PDF lies outside the control of the library.'
+  reviewed: false
+metadata_version: '1.0'
+---
+[[adr-025-pdf-storage-in-the-hosts-dms]]
+== ADR-025: Where the PDF of a letter is stored when the host has its own DMS
+
+=== Status
+
+Proposed.
+
+Drafted with AI assistance from issue #60. The proposal in #60 comes from the
+owner but is not yet decided; this ADR works it out and asks the open points
+below.
+
+=== Decision
+
+We propose an optional SPI interface for the host's archive (option 2):
+
+* *Interface:* `spi` gets the optional interface `spi.DocumentArchive` (name
+  open) with three operations: store, load and remove. Like
+  `LetterSaveCallback`, it is optional. A host without its own DMS provides no
+  implementation, and the library stores the PDF in its database as before
+  (xref:adr-006-datenbankagnostische-persistenz[ADR-006]).
+* *One store per installation:* If the host provides a `DocumentArchive`, the
+  library stores every new PDF only there. Mixed operation and moving existing
+  PDFs are not part of this decision.
+* *Mapping:* `adapter-host` implements the internal port `DocumentStore` on top
+  of `DocumentArchive` and maps between SPI types and the domain model. The core
+  does not know `spi` (xref:adr-016-schnittstelle-zur-host-anwendung[ADR-016]).
+  The starter uses this implementation instead of the database store when a
+  `DocumentArchive` bean exists.
+* *Storing:* The library passes the PDF together with the ID of the letter, the
+  business reference, the letter template and the time of creation, so that the
+  host can file the PDF in its DMS. The host returns an opaque key that the
+  library keeps as the document reference of the letter. Storing happens, as
+  today, before the letter is written
+  (xref:adr-021-hoechstens-ein-schreiben-je-snapshot[ADR-021]), so the ID of the
+  letter is generated before storing.
+* *Loading:* The host returns either the bytes or “missing”. The library checks
+  the bytes against the checksum from saving
+  (xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]). If the PDF is
+  missing, the download reports a new case of `DownloadResult`: the document is
+  no longer available. A different checksum stays a technical error, as today.
+* *Removing:* The host returns “removed” or “not removed” with a reason for the
+  user. An unknown key is a technical error (exception).
+* *Deletion is triggered in the library:* The user deletes in the overview.
+  Authorization and `DeletionPolicy` decide as today. On a hard deletion, the
+  library removes the letter in its transaction, then calls the archive. If the
+  host answers “not removed”, the library rolls back and reports
+  `DeletionResult.Blocked` with the host's reason. An exception rolls back as
+  well. A logical deletion does not touch the archive.
+* *Orphaned PDFs:* Where ADR-021 removes a losing PDF, the library calls the
+  archive. A PDF that stays orphaned anyway, because the outcome was uncertain
+  or because the host rolled back after saving
+  (xref:adr-023-speichern-in-einer-transaktion-des-hosts[ADR-023]), is cleaned
+  up by the host. The library offers it the information for this: a PDF whose
+  key no letter refers to is orphaned.
+* *Deletion triggered by the host* (for example after a retention period) is
+  not part of this decision. If it is needed, it comes as an operation of the
+  Java API from ADR-023, with authorization and `DeletionPolicy` like the
+  deletion through the overview. A PDF that the host removes from its DMS
+  without the library shows up as “no longer available” on the next download.
+
+=== Context
+
+Today the library stores the PDFs itself, behind the internal port
+`DocumentStore`, as BLOBs in its database (ADR-006; the adapter comes with #6).
+The host decides through `DeletionPolicy` only whether and how a letter is
+deleted (RB-10). A host with its own DMS wants the PDF there and wants the
+deletion executed there (#60).
+
+Relevant facts of the current code:
+
+* `DocumentStore` has `put`, `read` and `remove`. Only the store knows what a
+  `DocumentReference` means.
+* `SaveLetterService` stores the PDF before it writes the letter and the
+  consumed snapshot, and removes the PDF on the three paths on which no letter
+  refers to it for certain (ADR-021).
+* `DeleteLetterService` removes the letter first and the PDF afterwards. A PDF
+  without a letter is preferred to a letter without a PDF.
+* `DownloadLetterService` checks the checksum and throws if it differs.
+  `DocumentStore.read` throws if there is no PDF.
+
+Since issue #60 was written, two things have changed. ADR-023 added an inbound
+Java API (`api.SaveLetter`), so a deletion triggered by the host no longer
+needs a new pattern. And `LetterSaveCallback` added a second optional
+interface, so the count from #60 (“two mandatory, two optional”) is now two
+mandatory and three optional: `PlaceholderDataProvider` and `DeletionPolicy`
+are mandatory; `AuthorizationCheck` has a default and can be replaced;
+`LetterSaveCallback` and `DocumentArchive` are optional.
+
+The DMS does not take part in the database transaction. Whatever order the
+library chooses, one failure leaves either a PDF without a letter or a letter
+without a PDF.
+
+=== Decision Drivers
+
+* *One storage location:* The PDF lies where the host keeps its documents,
+  not in two places with two retention regimes.
+* *Deletion in the DMS:* A deletion in the library takes effect in the DMS.
+* *Integrity (ADR-007, QS-008):* A saved letter stays byte-identical or the
+  deviation is detected.
+* *Stable host contract (ADR-016):* The host implements only `spi` types.
+* *Integration effort of the host (QS-007):* no new mandatory interface.
+* *Effort in the library:* types, mapping, result cases and tests.
+
+=== Considered Options
+
+==== Option 1: The library keeps the PDF, the host copies it
+
+No change to the library. The host copies the PDF into its DMS in the
+`LetterSaveCallback` through an outbox, as ADR-023 already describes. The PDF
+lies twice. A deletion in the library does not reach the copy in the DMS; the
+host would have to mirror it, and `DeletionPolicy` only decides, it is not told
+the outcome.
+
+==== Option 2: Optional SPI interface `DocumentArchive` (proposed)
+
+As described above. Own types in `spi`, mapping in `adapter-host`, the database
+store remains the default.
+
+==== Option 3: The host replaces the internal port `DocumentStore`
+
+The host provides its own bean for `usecases-out.DocumentStore`. No new types
+and no mapping, but the host implements an internal port with types of the
+domain model. That is exactly what ADR-016 rules out: changes to the domain
+model would break host implementations, and the starter would have to export
+`usecases-out`.
+
+=== Pugh Matrix
+
+`+1` means better support, `0` neutral, `-1` weaker support. The matrix is
+unweighted.
+
+[.pugh-matrix]
+[cols="2,1,1,1", options="header"]
+|===
+| Criterion | Option 1 | Option 2 | Option 3
+| One storage location | -1 | +1 | +1
+| Deletion in the DMS | -1 | +1 | +1
+| Integrity | +1 | 0 | 0
+| Stable host contract | +1 | +1 | -1
+| Integration effort of the host | 0 | 0 | -1
+| Effort in the library | +1 | -1 | 0
+s| Sum s| +1 s| +2 s| 0
+|===
+
+Option 1 gets `+1` for integrity, because the copy that the library delivers
+stays in its own database. Options 2 and 3 get `0`: the library detects a
+change through the checksum but cannot prevent it. For the integration effort,
+option 1 stays neutral although the host needs an outbox, because it needs it
+for any effect outside its database anyway (ADR-023). Option 3 gets `-1`,
+because the host works with domain types and internal contracts.
+
+The sums are close. Option 2 wins only if one storage location and deletion in
+the DMS are real requirements of a host, which is the premise of #60.
+
+=== Consequences
+
+==== Positive
+
+* A host with its own DMS keeps the PDFs there, under its own retention rules,
+  and a deletion in the library takes effect there.
+* Hosts without a DMS notice nothing; the default stays the database.
+* Integrity stays checkable: the checksum lives in the library and is checked
+  on every download.
+
+==== Negative
+
+* One more interface with its own types, mapping and tests. `spi` grows to
+  five interfaces.
+* The library can no longer guarantee that a saved letter stays available and
+  unchanged; it can only detect it (R-010).
+* Two new outcomes for the user: “document no longer available” on download
+  and “not removed” with the host's reason on deletion.
+* A hard deletion calls the DMS inside the library's transaction. A slow DMS
+  holds the transaction open.
+* If the commit fails after the host has removed the PDF, a letter without a
+  PDF remains. It shows up as “no longer available”.
+
+==== Neutral or Follow-Up
+
+* #6: The document reference is persisted as a text key. The BLOB table is
+  used only by the database store. The length of the key needs a limit.
+* `DownloadResult` and the deletion get new cases, each with a Gherkin scenario
+  and a test (`features/schreiben/`).
+* The host contract test proves an archive implementation: store, load,
+  missing, removed, not removed, unknown key.
+* The starter must select exactly one `DocumentStore`. With a
+  `DocumentArchive` bean it uses the archive; otherwise the database store.
+* Integration documentation (#11): the host's duties for orphaned PDFs and for
+  removing PDFs outside the library.
+* If accepted, the implementation follows in its own sub-issues of #60:
+  SPI interface, mapping in `adapter-host`, selection in the starter, Gherkin
+  for download and deletion.
+
+=== Impact
+
+include::generated/adr-025-pdf-storage-in-the-hosts-dms-impact.adoc[leveloffset=+2]
+
+=== Traceability
+
+include::generated/adr-025-pdf-storage-in-the-hosts-dms-attributes.adoc[]
+
+ifdef::derived_from_description[]
+==== Derived from
+{derived_from_description}
+endif::[]
+
+// Generated traceability fragment. Relations are maintained only in YAML front matter.
+include::generated/adr-025-pdf-storage-in-the-hosts-dms-traceability.adoc[leveloffset=+2]
+
+=== Assumptions
+
+* A host decides once, at integration, whether it uses its own archive. There
+  are no existing letters in the database store at that point.
+* The DMS of a host can store a PDF under a key that it returns, and can
+  deliver it again byte-identical.
+* The host has no need to change a PDF in its DMS. A changed PDF is an error.
+
+=== Open Questions
+
+* *QS-007:* Does “at most 3 interfaces to implement” count only the mandatory
+  ones? Then the measure holds with two. If it counts all, a host using all
+  options exceeds it, and QS-007 should be made more precise.
+* *Second veto on deletion:* `DeletionPolicy` already decides whether a letter
+  may be deleted. Does the host need “not removed” on `remove` as well, as #60
+  proposes, or is an exception enough? The draft keeps it because a DMS can
+  have rules of its own, for example a legal hold.
+* *Order on hard deletion:* The draft calls the archive inside the library's
+  transaction and rolls back on “not removed”. The alternative is today's
+  order: remove the letter, commit, then remove the PDF, and leave a refused
+  removal as an orphan. Which failure is preferred: a letter without a PDF, or a
+  PDF without a letter?
+* *Name of the interface:* `DocumentArchive`, `DocumentStorage`, or something
+  closer to the DMS vocabulary of the hosts?
+* *Display of a missing PDF:* Is “no longer available” on download enough, or
+  should the overview show it already? The overview would then have to ask the
+  archive for every letter.
+
+=== Review Notes
+
+* The owner decides between the options, in particular whether one storage
+  location in the DMS is a real requirement or whether a copy (option 1) is
+  enough.
+* The open questions above are answered before acceptance.
+* R-010 is assessed with the owner.
+* ADR-016, the building block view and QS-007 are aligned once this ADR is
+  accepted.
