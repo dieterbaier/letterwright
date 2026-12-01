@@ -144,11 +144,31 @@ A logical deletion does not touch the storage.
   disappear after the list was shown, so the download still reports a defined
   outcome. A public strategy interface for the display policy follows only with
   a concrete need.
++
+Addendum 2026-12-01 (#92): The availability comes from a *mark on the
+letter*, not from queries to the DMS while displaying. The library marks a
+letter as “PDF missing” when loading or removing reports “missing”; a
+technical error does not mark. The host can report a missing PDF through an
+operation of the Java API. A successful load with a matching checksum lifts
+the mark, so a restored original becomes visible again. The letter list gets
+a filter (hide, include, only marked) that is applied in the database after
+authorization and before pagination and counting. The library provides the
+overview and the admin view as components; the host chooses the filter per
+view. Cleaning up uses the existing deletion path with `AuthorizationCheck`
+and `DeletionPolicy`. The contract of `DocumentStorage` does not change.
 * *Orphaned PDFs:* Where ADR-021 removes a losing PDF, the library calls the
   storage. A PDF that stays orphaned anyway, because the outcome was uncertain
   or because the host rolled back after saving
   (xref:adr-023-speichern-in-einer-transaktion-des-hosts[ADR-023]), is cleaned
   up by the host. A PDF whose key no letter refers to is orphaned.
++
+Addendum 2026-12-01 (#91): The host detects orphaned PDFs through an
+operation of the Java API that answers whether a letter with a given ID
+exists; the host knows the ID from storing. A PDF counts as orphaned only if
+no such letter exists and it is older than a grace period that the host
+chooses above its transaction timeout. This keeps saves still in progress
+from being treated as orphaned. A veto or a technical error while removing a
+losing PDF does not hide the original result of saving (#90).
 * *Deletion triggered by the host* (for example after a retention period) is
   not part of this decision. If it is needed, it comes as an operation of the
   Java API from ADR-023, with authorization and `DeletionPolicy` like the
@@ -288,8 +308,8 @@ the DMS are the goal of #60; the owner confirmed this in the review of PR #89.
 * The starter must select exactly one `DocumentStore`. With a
   `DocumentStorage` bean it uses the host's storage; otherwise the database
   store.
-* Overview and admin view: how the library learns efficiently which PDFs are
-  missing (bulk query or index of the DMS) is decided in the implementation.
+* Overview and admin view: decided by the addendum to “Display” (#92); the
+  mark needs a column in the schema of #6.
 * Integration documentation (#11): the host's duties for orphaned PDFs and for
   removing PDFs outside the library.
 * The implementation follows in its own sub-issues of #60: SPI interface,
@@ -343,3 +363,6 @@ include::generated/adr-025-pdf-storage-in-the-hosts-dms-traceability.adoc[levelo
   2026-12-01, and R-010 as residual risk.
 * QS-007, QS-008, ADR-016, ADR-002, ADR-006, the building block view and the
   glossary were aligned in the same pull request.
+* After the merge, the owner decided on 2026-12-01 how the overview learns
+  about missing PDFs and how the host detects orphaned PDFs. Both are recorded
+  as addenda (#91, #92).
