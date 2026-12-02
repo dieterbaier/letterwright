@@ -33,7 +33,9 @@ metadata_version: '1.0'
 * Security (QS-009)
 * Usability with missing data (QS-010)
 * Testability (QS-011)
-* Efficiency (QS-012)
+* Efficiency
+** Generation time of preview and PDF (QS-012)
+** Time and memory of a download (QS-014)
 
 include::10-quality-requirements/generated/doc-10001-quality-scenarios.adoc[]
 

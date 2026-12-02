@@ -1,0 +1,90 @@
+---
+id: QS-014-download-time-and-memory
+type: QualityScenario
+title: 'Time and memory of a download'
+status: proposed
+owner: 'Architecture'
+created: '2026-12-02'
+reviewed: false
+summary: 'Parallel downloads of letters of defined sizes from a reference DMS deliver the first byte and the complete PDF fast enough, with additional heap bounded by the size of the PDFs.'
+derived_from:
+- type: external
+  description: 'Review of the owner on PR #97 (2026-12-02): a scenario for the download with defined PDF sizes, parallelism and reference DMS; measured are time to the first byte, time to the complete download and additional heap'
+  uri: https://github.com/dieterbaier/letterwright/pull/97
+tags:
+- quality
+- performance
+relations: []
+metadata_version: '1.0'
+---
+[[qs-014-download-time-and-memory]]
+== QS-014: Time and Memory of a Download
+
+=== Status
+
+Proposed.
+
+Drafted with AI assistance on request of the owner in the review of PR #97.
+The sizes, the load and the reference DMS follow the expected letters of
+xref:adr-026-transport-and-verification-of-pdfs[ADR-026]; the time thresholds
+are assumptions until the owner confirms them.
+
+=== Scenario
+
+[cols="1,3", options="header"]
+|===
+| Element | Description
+| Source | Clerks
+| Stimulus | Download saved letters at the same time.
+| Environment | Normal operation of one host instance with the host's `DocumentStorage`. Up to 10 parallel downloads, the same load as in xref:qs-012-erzeugungsdauer[QS-012]. PDF sizes: 200 KB (expected letter) and 2 MB (ten times that). Reference DMS: a test implementation of `DocumentStorage` that answers every call after 50 ms and delivers at 100 Mbit/s.
+| Artifact | Download: `DownloadLetter`, the mapping to `DocumentStorage`, the check of size and checksum, the inbound HTTP adapter.
+| Response | Every PDF is delivered only after the check of size and checksum (xref:qs-008-unveraenderliche-schreiben[QS-008]).
+| Response Measure | p95 time to the first byte ≤ 1 s and time to the complete download ≤ 2 s, for both sizes. Additional heap of the library during the downloads ≤ 2 × the sum of the PDF sizes in progress.
+|===
+
+=== Rationale
+
+ADR-026 trades a later first byte against a strict check before delivery and
+buffers each PDF once in memory. The scenario shows whether that stays
+acceptable for the expected sizes and when spooling to a temporary file
+(option 3 of ADR-026) becomes necessary.
+
+The heap bound follows from the decision: one checked copy per download, plus
+the read buffer and the structures around it. With 10 downloads of 2 MB the
+bound is 40 MB.
+
+=== Assumptions
+
+* The time thresholds and the parameters of the reference DMS are assumptions
+  and must be confirmed with the owner.
+* The time is measured at the HTTP client, from the request until the first
+  and the last byte of the body. The network between client and host instance
+  is local.
+* The additional heap is measured as the difference of the used heap after a
+  garbage collection, with all downloads held after the check and before
+  writing, compared with the same instance without downloads.
+
+=== Impact
+
+include::generated/qs-014-download-time-and-memory-impact.adoc[leveloffset=+2]
+
+=== Traceability
+
+include::generated/qs-014-download-time-and-memory-attributes.adoc[]
+
+ifdef::derived_from_description[]
+==== Derived from
+{derived_from_description}
+endif::[]
+
+include::generated/qs-014-download-time-and-memory-traceability.adoc[leveloffset=+2]
+
+=== Open Questions
+
+* Which DMS do the first hosts use? Its latency and throughput would replace
+  the assumed reference values.
+
+=== Review Notes
+
+Mark this scenario as reviewed only after the measure, environment, and
+stakeholder value are confirmed.
