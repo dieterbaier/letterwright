@@ -2,11 +2,11 @@
 id: ADR-026-transport-and-verification-of-pdfs
 type: ADR
 title: 'How a PDF is transported and checked between storage and delivery'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-02'
-reviewed: false
-summary: 'The SPI DocumentStorage transports PDFs as streams. The library keeps the size of every PDF next to its checksum, reads a loaded PDF into memory bounded by that size, checks size and checksum, and only then delivers it. An immutable value type holds the checked bytes with a single copy. Temporary files are not used; the stream contract allows adding them later without changing the SPI.'
+reviewed: true
+summary: 'The SPI DocumentStorage transports PDFs as streams. The library keeps the size of every PDF next to its checksum, reads a loaded PDF into memory bounded by that size, checks size and checksum, and only then delivers it, with a Repr-Digest header. An immutable value type holds the checked bytes with a single copy. Temporary files are not used; the stream contract allows adding them later without changing the SPI.'
 derived_from:
 - type: external
   description: 'Question of the owner after the review of PR #95 (2026-12-02): byte arrays and defensive copies may become memory-intensive; should a document be transported as a stream, and how do other projects deliver large files?'
@@ -14,6 +14,9 @@ derived_from:
 - type: external
   description: 'Issue #96: ADR-026, transport and verification of PDFs, before #91'
   uri: https://github.com/dieterbaier/letterwright/issues/96
+- type: external
+  description: 'Review of the owner on PR #97 (2026-12-02): option 2 accepted, answers to the three open questions, two clarifications'
+  uri: https://github.com/dieterbaier/letterwright/pull/97
 tags:
 - decision
 - letters
@@ -22,33 +25,43 @@ tags:
 relations:
 - type: refines
   target: ADR-025-pdf-storage-in-the-hosts-dms
-  status: proposed
+  status: accepted
   rationale: 'Fixes the form of store and load in DocumentStorage before the SPI is implemented in #91: streams instead of byte arrays, and the size of the PDF as part of storing.'
-  reviewed: false
+  reviewed: true
 - type: depends_on
   target: ADR-016-schnittstelle-zur-host-anwendung
-  status: proposed
+  status: accepted
   rationale: 'The stream types in spi are JDK types; the SPI stays without dependency on the library. A later change of the verification strategy does not change the SPI.'
-  reviewed: false
+  reviewed: true
 - type: depends_on
   target: ADR-007-versionierung-und-unveraenderlichkeit
-  status: proposed
+  status: accepted
   rationale: 'The check before delivery uses the SHA-256 checksum from saving and, in addition, the size of the PDF, which the library now stores with the letter.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-008-unveraenderliche-schreiben
-  status: proposed
+  status: accepted
   rationale: 'The library checks size and checksum completely before the first byte is delivered. A deviating PDF is not delivered, not even in part.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: R-010-pdf-changed-or-removed-in-the-hosts-dms
-  status: proposed
-  rationale: 'A DMS that delivers more bytes than were stored is detected after size plus one byte; it cannot exhaust the memory of the library.'
-  reviewed: false
+  status: accepted
+  rationale: 'A DMS that delivers more bytes than were stored is detected at the first additional byte; the PDF data buffered per download stay bounded by the stored size.'
+  reviewed: true
 - type: affects
   target: R-006-unterschiede-der-datenbanken-bei-blobs
-  status: proposed
+  status: accepted
   rationale: 'The database store of the library (#6) uses the same stream-based internal contract. Streaming behavior and size limits of the BLOB types must fit PDFs of the expected size.'
+  reviewed: true
+- type: addresses
+  target: QS-014-download-time-and-memory
+  status: proposed
+  rationale: 'The scenario measures what this decision trades off: time to the first byte and to the complete download, and the additional heap per download.'
+  reviewed: false
+- type: affects
+  target: QS-012-erzeugungsdauer
+  status: proposed
+  rationale: 'Saving passes the PDF as a stream to the document store; the confirmed storage, also in the host''s DMS, is part of the time until the download link.'
   reviewed: false
 metadata_version: '1.0'
 ---
@@ -57,23 +70,31 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted on 2026-12-02.
 
 Drafted with AI assistance from the owner's question after the review of
 PR #95 and from issue #96. The decision is needed before #91, because the SPI
 `DocumentStorage` is a stable contract with the host
-(xref:adr-016-schnittstelle-zur-host-anwendung[ADR-016]).
+(xref:adr-016-schnittstelle-zur-host-anwendung[ADR-016]). The owner accepted
+option 2 in the review of PR #97 and answered the three open questions of the
+draft. The answers are incorporated below.
 
 === Decision
 
-We propose to transport PDFs as streams at the host boundary and to check them
-completely in memory, bounded by their known size, before delivery (option 2):
+PDFs are transported as streams at the host boundary and checked completely in
+memory, bounded by their known size, before delivery (option 2):
 
 * *Streams in the SPI:* `DocumentStorage` receives the PDF to store as a
   stream together with its size in bytes and the details from
   xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]. Loading returns either
   “missing” or a stream that the library reads and closes. The stream is a JDK
   type (`InputStream`); the exact SPI types are designed in #91.
+* *Who closes which stream:* The library closes the stream it receives from
+  `load`, also on errors. The stream it passes to `store` belongs to the
+  library as well: the library closes it after `store` has returned, and the
+  host does not keep it beyond the call. If the host reports success, it has
+  read the stream completely before returning from `store`. #91 records this in
+  the Javadoc of the SPI and proves it in the host contract test.
 * *Size as metadata:* Next to the SHA-256 checksum
   (xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]), the library
   stores the size of the PDF with the letter.
@@ -82,16 +103,26 @@ completely in memory, bounded by their known size, before delivery (option 2):
   bytes, fewer bytes or another checksum lead to the outcome “PDF changed”;
   nothing is delivered. Only a PDF with matching size and checksum is
   delivered (xref:qs-008-unveraenderliche-schreiben[QS-008]).
-* *Bounded memory:* A download holds at most the size of the original PDF in
-  memory, no matter what the storage delivers. There is no configurable limit;
-  the stored size is the limit.
+* *Bounded buffer per download:* The stored size bounds the PDF data that one
+  download buffers, no matter what the storage delivers. A storage that
+  delivers too many bytes is detected at the first additional byte. Large
+  valid PDFs and parallel downloads still add up on the heap;
+  xref:qs-014-download-time-and-memory[QS-014] measures this.
+* *No upper limit at saving:* The library does not reject a PDF because of its
+  size. A host that needs a limit enforces it as its own policy. When reading,
+  the library checks against the size recorded at saving.
 * *One copy:* An immutable internal value type (working name `Pdf`) holds the
   checked bytes, knows its checksum and size, and hands its content out as a
   stream or writes it to an output stream, never as an array. It replaces
   `byte[]` in `ReadOutcome.Found` and `DownloadResult.Delivered`. The bytes are
   copied once, when they are read; the checksum is computed once.
-* *Delivery:* The inbound adapter writes the checked bytes with
-  `Content-Length`.
+* *Delivery:* The inbound HTTP adapter writes the checked bytes with
+  `Content-Length`. If it sends the PDF as an unchanged representation, without
+  a content coding, it also sends the already checked SHA-256 as
+  `Repr-Digest` in the format of RFC 9530, section 3
+  (`Repr-Digest: sha-256=:<Base64>:`). Clients that evaluate the header can
+  check the PDF themselves. The check of the library according to QS-008 stays
+  in place.
 * *No temporary files:* The library does not spool PDFs to disk. If larger
   PDFs become a requirement, spooling above a threshold can be added in the
   core without changing the SPI (option 3).
@@ -210,10 +241,12 @@ SPI open for option 3, should larger PDFs ever require it.
 
 * The SPI fits the stream-based APIs of typical DMS and does not need to
   change if the library later spools large PDFs.
-* A download needs memory only for the original size of the PDF, once.
-* A storage that delivers too much data is detected after the stored size
-  plus one byte and cannot exhaust the memory.
+* A download buffers the PDF data only once and at most up to the stored
+  size.
+* A storage that delivers too much data is detected at the first additional
+  byte; it cannot make a single download buffer more than the stored size.
 * QS-008 holds strictly: no byte of a deviating PDF reaches the user.
+* Clients can check the PDF themselves through `Repr-Digest`.
 
 ==== Negative
 
@@ -221,8 +254,9 @@ SPI open for option 3, should larger PDFs ever require it.
   column.
 * The host's storage must close what it opens; the library must close every
   loaded stream, also on errors. Both need tests.
-* For PDFs much larger than expected, memory per download grows with their
-  size until option 3 is added.
+* Large valid PDFs and many parallel downloads add up on the heap. Without an
+  upper limit at saving, only the templates bound the size; a host that needs
+  a limit enforces it itself. QS-014 shows when option 3 becomes necessary.
 
 ==== Neutral or Follow-Up
 
@@ -234,10 +268,10 @@ SPI open for option 3, should larger PDFs ever require it.
   checksum while reading. It belongs before or into #91.
 * #6: column for the size; the database store also reads and writes through
   streams (R-006).
-* Optionally, the inbound adapter can send a `Repr-Digest` header with the
-  checksum, so that clients can check the PDF themselves.
-* If larger PDFs become a requirement, a quality scenario for memory and
-  latency of a download decides about option 3.
+* The download in `adapter-web` sends `Repr-Digest`; a test checks the header
+  against the checksum and that it is missing with a content coding.
+* QS-014 is measured with the reference DMS; its result decides about
+  option 3. QS-012 counts the confirmed storage in the DMS as part of saving.
 
 === Impact
 
@@ -258,22 +292,29 @@ include::generated/adr-026-transport-and-verification-of-pdfs-traceability.adoc[
 === Assumptions
 
 * Letters stay in the order of a few hundred KB: one logo, embedded font
-  subsets, no large images or attachments.
+  subsets, no large images or attachments. The library does not enforce this.
 * The DMS of a host can store and deliver a PDF as a stream and close it
   reliably.
 * The prototype's output size is representative for the PDFs of the library.
 
 === Open Questions
 
-* Should saving reject PDFs above an upper limit, for example 10 MB, to keep
-  the assumption above true? Without a limit, the size is bounded only by the
-  templates.
-* Is a quality scenario for memory and latency of a download wanted now, or
-  only when larger PDFs become a requirement?
-* Should the inbound adapter send a `Repr-Digest` header?
+* None. The owner answered the three open questions of the draft in the review
+  of PR #97:
+** *Upper limit:* none at saving. A host that needs one enforces it as its own
+   policy. When reading, the library checks against the size recorded at
+   saving.
+** *Quality scenarios:* now. QS-012 counts the confirmed storage in the DMS;
+   QS-014 covers the download with defined PDF sizes, parallelism and a
+   reference DMS.
+** *`Repr-Digest`:* yes, as an addition in the HTTP adapter for an unchanged
+   representation; the check on the server stays.
 
 === Review Notes
 
-* Confirm option 2 and that option 4 is excluded by QS-008.
-* Confirm that the size of the PDF becomes part of the letter's metadata.
-* Confirm the expected size of about 200 KB per letter.
+* The owner accepted the ADR with option 2 in the review of PR #97 on
+  2026-12-02 and asked for two clarifications, incorporated above: the stored
+  size bounds the buffer per download, not the heap as a whole; and the
+  ownership of the stream passed to `store`.
+* QS-014 and the change to QS-012 are new in the same pull request; their
+  values are proposed and still need the owner's review.
