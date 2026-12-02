@@ -36,10 +36,10 @@ are assumptions until the owner confirms them.
 | Element | Description
 | Source | Clerks
 | Stimulus | Download saved letters at the same time.
-| Environment | Normal operation of one host instance with the host's `DocumentStorage`. Up to 10 parallel downloads, the same load as in xref:qs-012-erzeugungsdauer[QS-012]. PDF sizes: 200 KB (expected letter) and 2 MB (ten times that). Reference DMS: a test implementation of `DocumentStorage` that answers every call after 50 ms and delivers at 100 Mbit/s.
+| Environment | Normal operation of one host instance with the host's `DocumentStorage` (reference DMS, see below). Load: rounds of 10 downloads started at the same time, the same parallelism as in xref:qs-012-erzeugungsdauer[QS-012]. PDF sizes: 200 KB (expected letter) and 2 MB (ten times that), measured separately.
 | Artifact | Download: `DownloadLetter`, the mapping to `DocumentStorage`, the check of size and checksum, the inbound HTTP adapter.
 | Response | Every PDF is delivered only after the check of size and checksum (xref:qs-008-unveraenderliche-schreiben[QS-008]).
-| Response Measure | p95 time to the first byte ≤ 1 s and time to the complete download ≤ 2 s, for both sizes. Additional heap of the library during the downloads ≤ 2 × the sum of the PDF sizes in progress.
+| Response Measure | Per PDF size, over all downloads of all rounds: p95 of the time to the first byte ≤ 1 s, and p95 of the time to the complete download ≤ 2 s. Retained heap at the measuring point (all downloads checked, none written yet) ≤ 2 × the sum of the PDF sizes held there. The peak heap during reading and delivering is measured and reported; it gets a threshold after the first reference run.
 |===
 
 === Rationale
@@ -53,16 +53,38 @@ The heap bound follows from the decision: one checked copy per download, plus
 the read buffer and the structures around it. With 10 downloads of 2 MB the
 bound is 40 MB.
 
+=== Measurement
+
+* *Reference DMS:* a test implementation of `DocumentStorage` in the same JVM
+  as the host instance. Every call (`store`, `load`, `remove`) starts after a
+  latency of 50 ms. Each stream is throttled to 100 Mbit/s on its own; there is
+  no shared limit across parallel streams, and parallel calls do not queue.
+  With this model, reading a PDF of 2 MB takes about 0.21 s, also when ten
+  downloads run at the same time.
+* *Start of the downloads:* the 10 clients of a round wait at a barrier and
+  start together; the next round starts when all downloads of the previous one
+  are complete. Per PDF size, 5 rounds warm up and are not counted, followed by
+  50 measured rounds (500 downloads).
+* *Times:* measured at the HTTP client, from sending the request until the
+  first and until the last byte of the body. The network between client and
+  host instance is local.
+* *Retained heap:* a test hook holds every download after the check of size
+  and checksum and before writing the body. When all downloads of a round are
+  held, the used heap after a garbage collection is compared with the same
+  instance without downloads. The threshold applies only to this measuring
+  point.
+* *Peak heap:* the maximum used heap during a round, recorded with Java Flight
+  Recorder, minus the baseline of the idle instance. It captures short-lived
+  copies and buffers while reading and delivering.
+
 === Assumptions
 
-* The time thresholds and the parameters of the reference DMS are assumptions
-  and must be confirmed with the owner.
-* The time is measured at the HTTP client, from the request until the first
-  and the last byte of the body. The network between client and host instance
-  is local.
-* The additional heap is measured as the difference of the used heap after a
-  garbage collection, with all downloads held after the check and before
-  writing, compared with the same instance without downloads.
+* The time thresholds and the parameters of the reference DMS are assumptions;
+  the first reference run checks them, and the owner confirms them.
+* A shared bandwidth limit of the DMS is not part of the model. With a shared
+  channel of 100 Mbit/s, ten downloads of 2 MB would need at least 1.6 s for
+  the transfer alone, and the check before delivery delays the first byte by
+  that much.
 
 === Impact
 
@@ -81,8 +103,8 @@ include::generated/qs-014-download-time-and-memory-traceability.adoc[leveloffset
 
 === Open Questions
 
-* Which DMS do the first hosts use? Its latency and throughput would replace
-  the assumed reference values.
+* Which DMS do the first hosts use? Its latency, throughput per stream and any
+  shared limit would replace the assumed reference values.
 
 === Review Notes
 
