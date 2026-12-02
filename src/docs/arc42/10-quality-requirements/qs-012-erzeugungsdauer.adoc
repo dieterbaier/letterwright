@@ -33,7 +33,7 @@ assumptions until confirmed.
 | Environment | Normal operation, up to 10 concurrent generations per host instance.
 | Artifact | Merging, Paged.js preview, PDF renderer, document store: the database of the library or, with xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025], the host's DMS.
 | Response | The preview is displayed, the PDF is saved and the download link is provided. The PDF counts as saved only when the document store has confirmed its storage.
-| Response Measure | p95: preview ≤ 2 s until the first paginated page, save ≤ 3 s until the download link, including the confirmed storage of the PDF in the document store. With the host's DMS, the measurement uses the reference DMS of xref:qs-014-download-time-and-memory[QS-014].
+| Response Measure | p95: preview ≤ 2 s until the first paginated page, save ≤ 3 s until the download link, including the confirmed storage of the PDF in the document store. With the host's DMS, the measurement uses the reference DMS of xref:qs-014-download-time-and-memory[QS-014], see the addendum below.
 |===
 
 === Rationale
@@ -45,7 +45,15 @@ No volume estimates are available; the values are assumptions for a smooth workf
 * Values and load are assumptions and must be confirmed with the owner.
 * Addendum 2026-12-02 (review of PR #97): the confirmed storage in the
   document store, also in the host's DMS, is part of the time until the
-  download link.
+  download link. With the reference DMS of
+  xref:qs-014-download-time-and-memory[QS-014]:
+** `store` reads the stream at 100 Mbit/s per stream, without a shared limit
+   across parallel saves, after a latency of 50 ms per call.
+** The storage counts as confirmed when `store` returns with the key, after it
+   has read the stream completely (ADR-026).
+** The load is the one of this scenario: up to 10 saves started at the same
+   time, each with a PDF of about 200 KB. Writing to the DMS adds about 0.07 s
+   per save.
 
 === Impact
 
