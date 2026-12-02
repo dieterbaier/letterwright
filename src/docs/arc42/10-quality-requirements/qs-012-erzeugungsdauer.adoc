@@ -31,9 +31,9 @@ assumptions until confirmed.
 | Source | User
 | Stimulus | Opens the preview and then saves.
 | Environment | Normal operation, up to 10 concurrent generations per host instance.
-| Artifact | Merging, Paged.js preview, PDF renderer.
-| Response | The preview is displayed, the PDF is saved and the download link is provided.
-| Response Measure | p95: preview ≤ 2 s until the first paginated page, save ≤ 3 s until the download link.
+| Artifact | Merging, Paged.js preview, PDF renderer, document store: the database of the library or, with xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025], the host's DMS.
+| Response | The preview is displayed, the PDF is saved and the download link is provided. The PDF counts as saved only when the document store has confirmed its storage.
+| Response Measure | p95: preview ≤ 2 s until the first paginated page, save ≤ 3 s until the download link, including the confirmed storage of the PDF in the document store. With the host's DMS, the measurement uses the reference DMS of xref:qs-014-download-time-and-memory[QS-014].
 |===
 
 === Rationale
@@ -43,6 +43,9 @@ No volume estimates are available; the values are assumptions for a smooth workf
 === Assumptions
 
 * Values and load are assumptions and must be confirmed with the owner.
+* Addendum 2026-12-02 (review of PR #97): the confirmed storage in the
+  document store, also in the host's DMS, is part of the time until the
+  download link.
 
 === Impact
 
