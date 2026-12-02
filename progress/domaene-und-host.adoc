@@ -3,32 +3,30 @@
 Das Fachmodell, die Anwendungsfälle und der Vertrag mit der Host-Anwendung, so
 dass ein Host die Bibliothek nur über das SPI einbindet (Epic #5).
 
-*Status:* aktiv seit 2026-11-21. Alle Anwendungsfälle des Epics sind gemergt:
-Vorschau (#52), Speichern (#53), Auflisten, Herunterladen und Löschen (#54),
-Vorlagenversion veröffentlichen und zurückziehen (#55). Das Speichern in einer
-Transaktion des Hosts ist entschieden (ADR-023) und unter #77 umgesetzt, soweit
-es ohne Persistenz und REST geht: die Java-API (PR #81, #78) und der Rückruf
-`LetterSaveCallback` (PR #82, #79). #78 bleibt offen, bis #10 die Bean für die
-Java-API liefert. Die Sprachumstellung nach ADR-024 ist abgeschlossen: Code und
-Paket heißen `letterwright` und sind englisch (PR #86, #84), die Architekturdoku
-ist englisch (PR #87, #85). Offen sind der ADR zur Ablage im DMS des Hosts (#60)
-und der schmale BOM-Export (#32).
+*Status:* aktiv seit 2026-11-21. Alle Anwendungsfälle des Epics sind gemergt.
+Das Speichern in einer Transaktion des Hosts ist umgesetzt, soweit es ohne
+Persistenz und REST geht (ADR-023, #77). Die Sprachumstellung nach ADR-024 ist
+abgeschlossen. Die Ablage der PDFs im DMS des Hosts ist entschieden: ADR-025
+(Schnittstelle `DocumentStorage`, Ausgänge, Löschen mit Veto, Markierung
+fehlender PDFs, verwaiste PDFs) und ADR-026 (Streams in der SPI, Prüfung von
+Größe und Prüfsumme vor der Auslieferung). Der Kern kennt die Ausgänge der
+Ablage (#90). Offen unter #60 sind #98, #91, #92 und #93, außerdem der schmale
+BOM-Export (#32).
 
 == The plan
 
 Das Modell und der Vertrag mit dem Host kamen zuerst, weil jeder Anwendungsfall
 beides braucht. Die Anwendungsfälle folgten dem Weg eines Schreibens: Vorschau,
-Snapshot, Speichern, Übersicht. Das Veröffentlichen von Vorlagen kam nach der
-Entscheidung zur Zahl der veröffentlichten Versionen (ADR-022). Die
-Testkonvention (#65) kam dazwischen, bevor mehr Code entstand.
-Nach dem Vertrag der Bezugs-ID (#69) kam das Speichern in der Transaktion des
-Hosts: erst die Entscheidung (ADR-023), dann die Umsetzung, zuerst die Java-API
-(#78), weil sie die Exporte des Starters festlegt, dann der Rückruf (#79).
-Vor dem Rest von #10 kam die Sprachumstellung nach ADR-024 (#84), weil jeder
-weitere öffentliche Typ sie teurer macht, danach die Übersetzung der Doku (#85).
-Als Nächstes kommt #60, weil die Entscheidung zur Ablage beim Host den Umfang
-von #6 bestimmt. #6 liefert die Persistenz, die #10 für Bean, Commit und
-Rollback der Java-API braucht.
+Snapshot, Speichern, Übersicht. Danach kamen das Speichern in der Transaktion
+des Hosts (ADR-023) und die Sprachumstellung (ADR-024), weil jeder weitere
+öffentliche Typ sie teurer macht.
+
+Die Ablage beim Host (#60) kommt vor der Persistenz (#6), weil sie deren Schema
+bestimmt: Schlüssel als opaker Text, Spalten für Markierung und Größe des PDFs,
+Datenbankablage über Streams. Innerhalb von #60 kommt #98 vor oder mit #91: Der
+Werttyp `Pdf` und die Prüfung beim Lesen legen die Form des Ports fest, auf die
+`adapter-host` in #91 die SPI abbildet. #92 und #93 brauchen die Persistenz
+(#6). #6 liefert, was #10 für Bean, Commit und Rollback der Java-API braucht.
 
 [options="checklist"]
 * [x] Fachmodell mit DDD-Rollen und Selbstvalidierung (PR #57, ADR-018): #51
@@ -43,59 +41,55 @@ Rollback der Java-API braucht.
 * [x] Speichern in einer Transaktion des Hosts (PR #74, ADR-023): Q-ARCH-004
 * [ ] Java-API nach ADR-023: Module `api` und `adapter-api` gemergt (PR #81); #78 bleibt offen, bis #10 die Bean liefert (unter #77)
 * [x] Rückruf `LetterSaveCallback` nach ADR-023 (PR #82): #79 (unter #77)
-* [x] Sprache von Code und Doku (PR #83, ADR-024)
-* [x] Code auf Englisch umstellen und in `letterwright` umbenennen (PR #86): #84
-* [x] Architekturdoku übersetzen, mit Dokumentbegriffen und Auswahl der Dokumentvorlage durch den Host (PR #87): #85
-* [ ] ADR zur Ablage der Schreiben im DMS des Hosts: #60, vor #6, weil es festlegt, ob `DocumentStore` in der Datenbank der Bibliothek bleibt
+* [x] Sprache von Code und Doku (PR #83, ADR-024), umgesetzt in PR #86 (#84) und PR #87 (#85)
+* [x] ADR zur Ablage im DMS des Hosts (PR #89, ADR-025) mit Nachträgen zu fehlenden und verwaisten PDFs (PR #94): #60
+* [x] Ausgänge der Ablage im Kern: fehlendes PDF, Veto beim Entfernen (PR #95): #90
+* [x] ADR zu Transport und Prüfung von PDFs (PR #97, ADR-026), dazu QS-014 und der Nachtrag in QS-012: #96
+* [ ] Werttyp `Pdf`, Größe am Schreiben, Prüfung von Größe und Prüfsumme beim Lesen: #98
+* [ ] SPI `DocumentStorage` mit Streams, Abbildung in `adapter-host`, Auswahl im Starter, Abfrage für verwaiste PDFs: #91
+* [ ] Fehlende PDFs markieren, ausblenden und in der Admin-Ansicht bereinigen: #92 (braucht #6)
+* [ ] Löschen im DMS und Rollback der Datenbank nachweisen: #93 (braucht #6 und die Markierung aus #92)
 * [ ] Spring-Boot-BOM schmal exportieren: #32
 
 == Where we are
 
-Sieben Anwendungsfälle liegen in `usecases-in` und `usecases-service`, je mit
-Gherkin-Spezifikation unter `features/schreiben/` bzw. `features/vorlagen/` und
+Die Anwendungsfälle liegen in `usecases-in` und `usecases-service`, je mit
+Gherkin-Spezifikation unter `features/letters/` bzw. `features/templates/` und
 einer gleichnamigen Testklasse als Brücke. Getestet wird gegen Attrappen der
 Ports. Ende-zu-Ende läuft noch nichts: Persistenz (#6), Rendering mit
 Konformitätsprüfung (#7) sowie REST und Verdrahtung im Starter (#10) fehlen.
 
-Die Ports tragen Verträge, die die Adapter einlösen müssen; sie sind in den
-Issues kommentiert. #6: atomares Speichern mit verbrauchtem Snapshot und den
-Ausgängen von `Speicherausgang` (ADR-021), Filtern vor dem Paginieren (QS-009),
-Beispieldaten je Vorlagenversion und bedingtes Ersetzen von Vorlagen (ADR-022).
-#7: `erzeugeProbePdf` mit eingebautem Beispielinhalt.
+Der Port `DocumentStore` liefert beim Laden „gefunden“ oder „fehlt“ und beim
+Entfernen „entfernt“, „nicht entfernt“ mit Grund oder „fehlt“. Der Download hat
+die Fälle `PdfMissing` und `PdfChanged`. Ein Veto der Ablage blockiert ein hartes
+Löschen mit `Blocked`; dass das Schreiben erhalten bleibt, ist der Rollback an
+der Eingangsgrenze und wird in #93 nachgewiesen. Noch arbeitet der Port mit
+`byte[]`; ADR-026 ersetzt das durch Streams und den Werttyp `Pdf` (#98).
 
-Die Dokumentbegriffe (document type, document template, layout template,
-generated document) stehen nur im Glossar und in der Regel zur Auswahl der
-Dokumentvorlage im Systemkontext. Code und Features benutzen sie nicht.
+Der Kern protokolliert über die SLF4J-API, den Provider bringt der Host. Eine
+Warnung nennt keine Daten, die vom Host kommen (Grund, Exception-Message).
 
-Nach ADR-023 gibt es die Java-API `api.SaveLetter` (Modul `api`,
-umgesetzt in `adapter-api`) und den optionalen Rückruf `spi.LetterSaveCallback`, den
-der Anwendungsfall nur bei einer Neuanlage ruft. Der Starter verdrahtet den
-Rückruf, aber noch keine Bean für die Java-API. Was die äußeren Grenzen leisten
-müssen, steht als Akzeptanzkriterien in #10: Bean der Java-API mit eigener
-Instanz des Anwendungsfalls ohne Rückruf, Rollback bei Ablehnung mit Grund und
-wieder offenem Snapshot, gemeinsamer Commit und Rollback mit Host-Daten (braucht
-#6).
-
-Fachliche Ablehnungen sind Fälle von Sealed-Ergebnistypen; technische Fehler
-bleiben Ausnahmen. Die Testkonvention steht in Kapitel 4 und im Skill
-`code-stil`.
+Was die Adapter einlösen müssen, steht als Kommentar in den Issues: #6
+(Schema mit Schlüssel als Text, Markierung, Größe, Streams), #10 (Bean der
+Java-API, Rollback bei Ablehnung, `Repr-Digest` beim Download, Messung nach
+QS-012 und QS-014), #91 (Streams, wer welchen Stream schließt, Vertragstests).
 
 == Open in this topic
 
-* #60: Ablage beim Host wäre eine vierte, optionale Schnittstelle; QS-007 erlaubt
-  höchstens drei, die der Host implementieren muss.
+* QS-014 und der Nachtrag in QS-012 stehen auf `proposed`. Die Zielwerte und das
+  Referenz-DMS werden im ersten Referenzlauf geprüft.
 * `features/<bereich>/` wird nach dem Vorschlag in #46 genutzt, ist aber noch
   nicht als Konvention entschieden.
 * #9: Wie die Bezugstypen eines Hosts zur Auswahl kommen, ohne neue
   verpflichtende Host-Schnittstelle (QS-007).
 * Dateiname: zurückgestellt, drei Varianten in Q-ARCH-004.
-* #6 nennt als Default-Tabellenpräfix noch `ssw_`; nach dem Umbenennen in
-  `letterwright` beim Start von #6 festlegen.
+* #6 nennt als Default-Tabellenpräfix noch `ssw_`; beim Start von #6 festlegen.
 
 == Checks
 
 [source,sh]
 ----
 ./gradlew check                       # Tests, Abdeckungs-Gate, ArchUnit, Host-Vertragstest
-./build.sh validate && ./build.sh build
+DOCS_TOOLBOX_LOCAL=1 ./build.sh validate && DOCS_TOOLBOX_LOCAL=1 ./build.sh build
+gh pr checks <nummer>                 # CI eines PRs
 ----

@@ -1,0 +1,82 @@
+= Projekttagebuch 2026-12-02
+
+Thema `domaene-und-host`, Issue #60. Rekonstruiert aus `git log 164bffe..11d0deb`
+auf `main`, den PRs #95 und #97 mit ihren Reviews und Kommentaren und den
+Issues #90, #91, #96 und #98.
+
+== Was geschah
+
+* **Review von PR #95 umgesetzt und gemergt** (#90): Der Kern protokolliert über
+  die SLF4J-API, der Host bringt den Provider. Die Warnung zu einem verwaisten
+  PDF nennt nur die ungenutzte Letter-ID und den Klassennamen einer Exception.
+  Ein wiederholtes Löschen bleibt idempotent, sein Ergebnis kann aber von
+  `Deleted` zu `Unknown` wechseln. Das steht jetzt in der Laufzeitsicht.
+* **Frage des Owners zu `byte[]`:** Ein Download kopierte das PDF bis zu
+  fünfmal. Daraus entstand ADR-026 (#96, PR #97). Verglichen wurden `byte[]`
+  überall, Prüfung im Speicher, Spooling in eine temporäre Datei, durchstreamen
+  und am Ende prüfen sowie Prüfsummen je Block.
+* **ADR-026 angenommen:** Die SPI überträgt PDFs als Streams. Die Bibliothek
+  speichert die Größe des PDFs, liest beim Laden höchstens Größe + 1 Byte, prüft
+  Größe und SHA-256 und liefert erst danach aus, mit `Repr-Digest` nach
+  RFC 9530. Ein Werttyp `Pdf` ersetzt `byte[]`.
+* **Qualitätsszenarien:** QS-012 zählt die bestätigte Ablage im DMS zur Zeit bis
+  zum Download-Link. QS-014 (neu) misst Zeit bis zum ersten Byte, Zeit bis zum
+  vollständigen Download und zusätzlichen Heap, mit Referenz-DMS und festgelegter
+  Messvorschrift. Beide `proposed`.
+* **Issues:** #98 neu (Werttyp `Pdf`, Prüfung beim Lesen). Kommentare in #91
+  (Streams, wer welchen Stream schließt), #10 (`Repr-Digest`, Messungen) und #6
+  (Spalte für die Größe, Streams in der Datenbankablage).
+* **PR #97 ohne CI gemergt:** GitHub Actions hatte einen „major outage“, für den
+  letzten Commit lief keine Prüfung. Der Owner gab den Merge frei; die Doku
+  baute lokal ohne Fehler und Warnungen.
+
+== Entscheidungen des Owners
+
+* Logging im Kern über die SLF4J-API, keine Daten vom Host in Warnungen.
+* ADR-026, Option 2. Das Durchstreamen mit Abbruch scheidet aus, weil QS-008
+  verbietet, auch nur Teile eines geänderten PDFs auszuliefern.
+* Keine Obergrenze für die PDF-Größe beim Speichern. Ein Host setzt sie bei
+  Bedarf als eigene Policy durch.
+* `Repr-Digest` im HTTP-Adapter, nur bei unveränderter Repräsentation.
+* Der an `store` übergebene Stream gehört der Bibliothek. Meldet der Host
+  Erfolg, hat er ihn vorher vollständig gelesen.
+* Qualitätsszenarien jetzt, mit Messvorschrift: Bandbreite des Referenz-DMS pro
+  Stream, Downloads in Runden an einer Barriere, p95 für beide Zeiten,
+  Heap-Grenze nur am Messpunkt nach der Prüfung.
+
+== Gelernt
+
+* **Ein Messwert ohne Lastmodell ist nicht prüfbar.** QS-014 sah zuerst
+  „100 Mbit/s“ vor, ohne zu sagen, ob pro Stream oder geteilt. Bei geteilter
+  Bandbreite wäre das Ziel für das erste Byte unerreichbar gewesen, weil die
+  Bibliothek erst nach vollständiger Prüfung ausliefert.
+* **Die SPI-Form gehört vor die Umsetzung.** Der Wechsel von `byte[]` auf
+  Streams kostet jetzt einen ADR, nach #91 wäre er ein Bruch für jeden Host.
+* **Die Größe begrenzt den Puffer, nicht den Heap.** Die gespeicherte Größe
+  schützt vor einem DMS, das zu viel liefert. Viele große gültige PDFs belasten
+  den Heap trotzdem.
+* **noclobber kann zu einer falschen Veröffentlichung führen.** Ein
+  `cat > datei` scheiterte still in einer Befehlskette, und `gh issue comment`
+  postete den alten Inhalt. Der Kommentar in #91 wurde korrigiert. Für
+  Kommentar-Dateien `>|` verwenden.
+
+== Offen
+
+* CI für `11d0deb` auf `main` steht wegen des Ausfalls von GitHub Actions aus.
+  Nach dem Ausfall prüfen, ob der Lauf nachgeholt wurde, sonst anstoßen.
+* QS-014 und der Nachtrag in QS-012: Werte im ersten Referenzlauf prüfen.
+* Nächster Schritt im Thema: #98, dann #91.
+
+== Gelesen
+
+* Toolkit-Skills: `implement-issue-workflow`, `adr` (Schreibleitfaden),
+  `quality-scenario` (Leitfaden), Relationsregeln, `clock-out`, `clock-in`
+  (Branch-Abgleich).
+* Projekt: ADR-025, QS-008, QS-012, Kapitel 10, R-006 (ID), QS-001 und QS-002
+  (IDs), Versionskatalog, Build-Konvention `letterwright.java-module`,
+  `ArchitectureRules`, `progress/domaene-und-host.adoc`, `diary/2026-11-27.adoc`.
+* Lokal: Größe der Prototyp-PDFs unter `prototyp/ausgabe/` (nicht im Repository).
+* GitHub: PR #95 und #97 mit Reviews, Kommentaren und Checks; Issues #6, #10,
+  #91; Workflow-Läufe auf `issue_96` und `main`; githubstatus.com (Actions:
+  major outage).
+* Repository: Branch-Abgleich beim Clock-out (`SWEEP: CLEAR`).

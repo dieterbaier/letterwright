@@ -1,0 +1,71 @@
+= Projekttagebuch 2026-12-01
+
+Thema `domaene-und-host`, Issue #60. Rekonstruiert aus `git log 233e797..164bffe`
+auf `main`, den PRs #89, #94 und #95 mit ihren Reviews und den Issues #60, #90
+bis #93. Geschrieben beim Clock-out am 2026-12-02, weil die Sitzung über zwei
+Tage lief.
+
+== Was geschah
+
+* **Clock-in** im umbenannten Ordner `letterwright`. Die Symlinks der
+  Toolkit-Skills zeigten noch auf den alten Pfad und wurden neu angelegt.
+* **ADR-025 entworfen und angenommen** (PR #89, #60): Ein Host mit eigenem DMS
+  stellt die optionale Schnittstelle `spi.DocumentStorage` bereit (speichern,
+  laden, entfernen). Laden liefert das PDF oder „fehlt“, Entfernen „entfernt“,
+  „nicht entfernt“ mit Grund oder „fehlt“. Ein Veto des DMS rollt das Löschen
+  zurück. Neues Risiko R-010 (PDF im DMS geändert oder entfernt), als Restrisiko
+  angenommen. QS-007 zählt nur noch die verpflichtenden Schnittstellen, QS-008
+  nennt fehlende und abweichende PDFs als eigene Ausgänge. Beide angenommen.
+* **Sub-Issues von #60:** #90 (Ausgänge im Kern), #91 (SPI und Abbildung),
+  #92 (Übersicht und Admin-Ansicht), #93 (Löschen im DMS und Rollback absichern).
+* **Nachträge zu ADR-025** (PR #94): Fehlende PDFs werden über eine Markierung am
+  Schreiben gefunden, nicht über Abfragen ans DMS. Nach einem zurückgerollten
+  harten Löschen markiert die Bibliothek das Schreiben in einer neuen
+  Transaktion. Verwaiste PDFs erkennt der Host über eine Systemabfrage der
+  Java-API, gebunden an den Schlüssel der Ablage, mit Karenzzeit über seinem
+  Transaktions-Timeout. #91, #92, #93 und #11 angepasst.
+* **#90 umgesetzt, PR #95 eröffnet:** Port `DocumentStore` mit `ReadOutcome` und
+  `RemoveOutcome`, Download mit `PdfMissing` und `PdfChanged`, Löschen mit Veto
+  der Ablage, robuste Aufräumpfade aus ADR-021. Fünf neue Gherkin-Szenarien.
+
+== Entscheidungen des Owners
+
+* Option 2 von ADR-025: optionale SPI-Schnittstelle, eine Ablage je Installation.
+* Name `DocumentStorage`, nicht `DocumentArchive`.
+* Ein bestätigt fehlendes PDF blockiert das Bereinigen des Schreibens nicht.
+* Fehlende PDFs: in der Übersicht ausblenden, in einer Admin-Ansicht zeigen.
+  Gefunden über eine Markierung am Schreiben.
+* Nach einem Rollback eines harten Löschens, das „entfernt“ oder „fehlt“
+  gemeldet hatte, wird das Schreiben markiert. Nach einem technischen Fehler
+  des DMS nicht.
+* Verwaiste PDFs: Abfrage der Java-API am Schlüssel, nicht an der ID des
+  Schreibens, plus Karenzzeit.
+
+== Gelernt
+
+* **Ein Rollback macht ein Entfernen im DMS nicht rückgängig.** Wer zuerst das
+  Schreiben und dann das PDF entfernt, muss den Fall „PDF weg, Schreiben nach
+  Rollback wieder da“ eigens behandeln. Hier: Markierung in einer neuen
+  Transaktion.
+* **Eine ID je Schreiben heißt nicht ein Objekt je ID im DMS.** Wiederholt der
+  Host ein Speichern, entstehen mehrere Objekte. Die Prüfung auf verwaiste PDFs
+  muss am Schlüssel hängen.
+
+== Offen
+
+* PR #95 wartet auf Review.
+* `git push` scheiterte zeitweise, weil der SSH-Agent keinen Schlüssel geladen
+  hatte. Nach `ssh-add` ging es.
+
+== Gelesen
+
+* Toolkit-Skills: `clock-in`, `adr`, `implement-issue-workflow`,
+  `slice-issues`, `bdd-specification`; projektlokal `code-stil`.
+* Projekt: `AGENTS.md`, `progress/domaene-und-host.adoc`,
+  `diary/2026-11-27.adoc`, ADR-002, ADR-006, ADR-007, ADR-016, ADR-021,
+  ADR-023, QS-007, QS-008, Glossar, Bausteinsicht, Laufzeitsicht.
+* Code: `DocumentStore`, `DownloadLetterService`, `DeleteLetterService`,
+  `SaveLetterService`, `Fakes`, die Tests der drei Services,
+  `LetterwrightAutoConfiguration`, `ApiSaveLetter`.
+* GitHub: Issue #60 mit Kommentaren, PR #89 und #94 mit Reviews und
+  Inline-Kommentaren, Issues #6, #11, #90 bis #93, Checks von PR #94 und #95.
