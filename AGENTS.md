@@ -158,7 +158,10 @@ thin routing wrappers instead of hand-writing them:
 - Die Pipeline `.github/workflows/architekturdoku.yml` prüft und baut die
   Architekturdoku bei jedem Pull Request. Auf GitHub Pages veröffentlicht wird
   nur der Stand von `main`.
-- Das Label `accepted-regression` hebt den Ressourcen-Gate auf (ADR-029).
+- Das Label `accepted-regression` hebt nicht den Ressourcen-Gate als Ganzes
+  auf, sondern nur die Verletzungen, die der Owner ausdrücklich freigegeben hat
+  (ADR-029). Technische Fehler und fehlende Messwerte lassen sich nie
+  übersteuern.
   Agenten setzen es nur nach ausdrücklicher Einzelfreigabe des menschlichen
   Owners für genau diesen Pull Request. Die Freigabe nennt den Head-Commit
   (SHA), die betroffenen Messgrößen und eine nachvollziehbare Begründung mit
