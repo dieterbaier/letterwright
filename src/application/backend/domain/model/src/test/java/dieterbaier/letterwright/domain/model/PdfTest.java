@@ -14,9 +14,13 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PdfTest {
 
@@ -50,17 +54,50 @@ class PdfTest {
         assertThat(pdf.content().readAllBytes()).isEqualTo(CONTENT);
     }
 
-    @Test
-    void writesItsContentWithoutHandingOutItsArray() throws IOException {
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"writeTo", "content().transferTo"})
+    void aTargetNeverGetsHoldOfTheInternalArray(String path) throws IOException {
         byte[] large = new byte[20_000];
         Arrays.fill(large, (byte) 7);
         Pdf pdf = Pdf.of(large);
         var spoiling = new SpoilingOutputStream();
 
-        pdf.writeTo(spoiling);
+        if (path.equals("writeTo")) {
+            pdf.writeTo(spoiling);
+        } else {
+            pdf.content().transferTo(spoiling);
+        }
 
         assertThat(spoiling.written.toByteArray()).isEqualTo(large);
         assertThat(pdf.content().readAllBytes()).as("unchanged after the target spoiled every array").isEqualTo(large);
+    }
+
+    @Test
+    void theContentStreamBehavesLikeAnInputStream() throws IOException {
+        InputStream content = Pdf.of(CONTENT).content();
+
+        assertThat(content.available()).isEqualTo(CONTENT.length);
+        assertThat(content.read()).isEqualTo(CONTENT[0]);
+        assertThat(content.read(new byte[1], 0, 0)).isZero();
+        assertThat(content.skip(-1)).isZero();
+        assertThat(content.skip(2)).isEqualTo(2);
+        assertThat(content.readAllBytes()).isEqualTo(Arrays.copyOfRange(CONTENT, 3, CONTENT.length));
+        assertThat(content.skip(1)).isZero();
+        assertThat(content.read()).isEqualTo(-1);
+        assertThat(content.read(new byte[1], 0, 1)).isEqualTo(-1);
+        assertThatThrownBy(() -> content.read(new byte[1], 0, 2)).isInstanceOf(IndexOutOfBoundsException.class);
+        assertThat(Pdf.of(new byte[] {(byte) 0xff}).content().read()).as("unsigned").isEqualTo(255);
+    }
+
+    @Test
+    void theStoreNeverGetsHoldOfTheInternalArray() throws IOException {
+        var stored = new RetainingStream(CONTENT);
+
+        Pdf pdf = Pdf.read(stored, SIZE, CHECKSUM).orElseThrow();
+        stored.spoilEveryBuffer();
+
+        assertThat(pdf.content().readAllBytes()).as("unchanged after the store spoiled its buffers").isEqualTo(CONTENT);
+        assertThat(pdf).isEqualTo(Pdf.of(CONTENT));
     }
 
     @Test
@@ -175,6 +212,26 @@ class PdfTest {
             if (consumed + Math.min(length, 4) > failAfter) {
                 throw new IOException("Connection to the DMS reset");
             }
+        }
+    }
+
+    /** Keeps every array it reads into, like a DMS client that could still write into them later. */
+    private static final class RetainingStream extends FilterInputStream {
+
+        private final List<byte[]> buffers = new ArrayList<>();
+
+        RetainingStream(byte[] content) {
+            super(new ByteArrayInputStream(content));
+        }
+
+        @Override
+        public int read(byte[] target, int offset, int length) throws IOException {
+            buffers.add(target);
+            return super.read(target, offset, length);
+        }
+
+        void spoilEveryBuffer() {
+            buffers.forEach(buffer -> Arrays.fill(buffer, (byte) 0));
         }
     }
 

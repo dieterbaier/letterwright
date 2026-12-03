@@ -22,7 +22,13 @@ public record Checksum(String hex) {
 
     public static Checksum of(byte[] content) {
         MessageDigest sha256 = sha256();
-        return new Checksum(HexFormat.of().formatHex(sha256.digest(Validate.required(content, "The content"))));
+        sha256.update(Validate.required(content, "The content"));
+        return completed(sha256);
+    }
+
+    /** For content that arrives in pieces, such as a PDF read from a stream. */
+    static Checksum completed(MessageDigest sha256) {
+        return new Checksum(HexFormat.of().formatHex(sha256.digest()));
     }
 
     static MessageDigest sha256() {
