@@ -1,0 +1,99 @@
+---
+id: QS-017-transferred-bytes
+type: QualityScenario
+title: 'Transferred bytes of the preview and size of the frontend bundle'
+status: proposed
+owner: 'Architecture'
+created: '2026-12-03'
+reviewed: false
+summary: 'A repeated preview in the same session transfers only the changed content, and the bytes and the bundle size stay within the baseline and the absolute budget.'
+derived_from:
+- type: external
+  description: 'Clarification of the quality goal sustainability with the owner on 2026-12-03 (epic #110)'
+  uri: https://github.com/dieterbaier/letterwright/issues/110
+tags:
+- quality
+- sustainability
+- frontend
+relations: []
+metadata_version: '1.0'
+---
+[[qs-017-transferred-bytes]]
+== QS-017: Transferred Bytes of the Preview and Size of the Frontend Bundle
+
+=== Status
+
+Proposed.
+
+Drafted with AI assistance from the clarification with the owner on
+2026-12-03 (xref:quality-goals[QG-006], epic #110). The tolerances of the
+regression gate, the reference load and the order of priorities are the
+owner's decisions from that clarification. The absolute budgets are open: they
+are set after the first reference run on `main` as the measured value plus a
+headroom of 20 % and confirmed by the owner (issue #119). Until then only the
+regression gate applies.
+
+=== Scenario
+
+[cols="1,3", options="header"]
+|===
+| Element | Description
+| Source | Clerk
+| Stimulus | Opens the preview of the two-page letter of xref:qs-012-erzeugungsdauer[QS-012], then opens a preview of another letter with the same letterhead in the same session.
+| Environment | Normal operation, browser cache enabled. Measured in the build pipeline with headless Chromium.
+| Artifact | Preview component, inbound HTTP adapter, delivery of fonts (xref:adr-017-bereitstellung-der-schriften[ADR-017]) and assets.
+| Response | The first preview loads the frontend, fonts and assets once. The second preview loads them from the browser cache and transfers only its content. Fonts and assets are delivered versioned and with `Cache-Control: immutable`.
+| Response Measure | Bytes over the network for the first and for the second preview, and the compressed size of the frontend packages. Against the baseline of `main`: transferred bytes at most +5 % each, bundle size at most +5 %. The second preview transfers no font and no asset that the first preview loaded. Absolute budget per value: open, see status.
+|===
+
+=== Rationale
+
+Every transferred byte costs energy in the network and on both ends. Fonts and
+the frontend bundle are the largest parts of a preview and do not change
+between letters; they need to be transferred only once.
+
+=== Measurement
+
+* *Bytes:* sum of the encoded body sizes of all responses, read from the
+  network events of Playwright.
+* *Bundle size:* the built packages, compressed with gzip.
+
+* *Baseline:* the values of the last run on `main`, kept as a file in the
+  repository. A run on `main` renews it.
+* *When:* in a pull request when backend or frontend code changes, on `main`
+  always.
+* *Accepted regression:* only the owner sets the label `accepted-regression`.
+  The pull request names the higher-ranked quality goal that justifies the
+  regression. After the merge, the baseline follows.
+
+=== Assumptions
+
+* The host does not prevent caching, for example by a proxy that sets
+  `no-store`.
+* The tolerance of +5 % for the transferred bytes follows the one for the
+  bundle size.
+
+=== Impact
+
+include::generated/qs-017-transferred-bytes-impact.adoc[leveloffset=+2]
+
+=== Traceability
+
+include::generated/qs-017-transferred-bytes-attributes.adoc[]
+
+ifdef::derived_from_description[]
+==== Derived from
+{derived_from_description}
+endif::[]
+
+include::generated/qs-017-transferred-bytes-traceability.adoc[leveloffset=+2]
+
+=== Open Questions
+
+* Absolute budgets for first preview, second preview and bundle, after the
+  first reference run.
+
+=== Review Notes
+
+Mark this scenario as reviewed only after the measure, environment, and
+stakeholder value are confirmed.

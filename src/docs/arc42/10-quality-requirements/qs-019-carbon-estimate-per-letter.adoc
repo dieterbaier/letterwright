@@ -1,0 +1,96 @@
+---
+id: QS-019-carbon-estimate-per-letter
+type: QualityScenario
+title: 'Carbon estimate per letter'
+status: proposed
+owner: 'Architecture'
+created: '2026-12-03'
+reviewed: false
+summary: 'Every run on main reports the estimated carbon emissions of the life cycle of one letter, the PDF size and the runner minutes, without a gate.'
+derived_from:
+- type: external
+  description: 'Clarification of the quality goal sustainability with the owner on 2026-12-03 (epic #110)'
+  uri: https://github.com/dieterbaier/letterwright/issues/110
+tags:
+- quality
+- sustainability
+- reporting
+relations: []
+metadata_version: '1.0'
+---
+[[qs-019-carbon-estimate-per-letter]]
+== QS-019: Carbon Estimate per Letter
+
+=== Status
+
+Proposed.
+
+Drafted with AI assistance from the clarification with the owner on
+2026-12-03 (xref:quality-goals[QG-006], epic #110). The functional unit, the
+grid and the retention period are the owner's decisions from that
+clarification. The scenario reports values and has no gate.
+
+=== Scenario
+
+[cols="1,3", options="header"]
+|===
+| Element | Description
+| Source | Owner, green IT consultant
+| Stimulus | A run of the pipeline on `main` completes.
+| Environment | Build pipeline with the measurements of xref:qs-015-backend-resource-consumption[QS-015], xref:qs-016-preview-resource-consumption-in-the-browser[QS-016] and xref:qs-017-transferred-bytes[QS-017].
+| Artifact | Report of the pipeline.
+| Response | The report shows the SCI per letter life cycle, its parts, the PDF size of the reference letters and the runner minutes of the run, and the change against the previous run on `main`.
+| Response Measure | The report is present for 100 % of the runs on `main`. No threshold.
+|===
+
+=== Rationale
+
+The proxies of QS-015 to QS-017 can be checked strictly but do not show the
+whole picture. The PDF stays in the host's DMS for years (RB-13,
+xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]); its size is part of the
+footprint but is not gated, because PDF/A and PDF/UA (QG-001) decide most of
+it. The SCI makes the parts comparable in one unit.
+
+=== Measurement
+
+* *Functional unit:* the life cycle of one letter: one preview, one save, one
+  download and the storage of the PDF for 6 years, the retention period of
+  business letters.
+* *Energy:* CPU time and memory of QS-015 and QS-016, transferred bytes of
+  QS-017 and stored bytes of the PDF, converted with the coefficients of Cloud
+  Carbon Footprint.
+* *Carbon intensity:* the German grid, from a source updated every year.
+* *Runner minutes:* of the run, read from the GitHub API. Reported only.
+* All parameters are configurable. The formula and the source of the
+  coefficients are decided in issue #113.
+
+=== Assumptions
+
+* The location of the host is unknown; the German grid stands for it.
+* The estimate is no measurement of energy. It is meant for trends, not for
+  absolute statements.
+
+=== Impact
+
+include::generated/qs-019-carbon-estimate-per-letter-impact.adoc[leveloffset=+2]
+
+=== Traceability
+
+include::generated/qs-019-carbon-estimate-per-letter-attributes.adoc[]
+
+ifdef::derived_from_description[]
+==== Derived from
+{derived_from_description}
+endif::[]
+
+include::generated/qs-019-carbon-estimate-per-letter-traceability.adoc[leveloffset=+2]
+
+=== Open Questions
+
+* Where is the report kept: job summary, artifact or a page of the
+  architecture documentation?
+
+=== Review Notes
+
+Mark this scenario as reviewed only after the measure, environment, and
+stakeholder value are confirmed.
