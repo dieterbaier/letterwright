@@ -39,11 +39,11 @@ regression gate applies.
 |===
 | Element | Description
 | Source | Template manager, clerk
-| Stimulus | (a) Publishes a new version of a letter template in which only one building block has changed. (b) Saves a letter. (c) Discards versions that no letter refers to.
+| Stimulus | (a) Publishes a new version of a letter template in which only one building block has changed. (b) Saves a letter. (c) Versions of letterheads and letter templates that no saved letter refers to become eligible for cleanup.
 | Environment | Normal operation. Measured in the build pipeline against the database of the integration tests.
 | Artifact | Persistence of templates, versions and snapshots (xref:adr-006-datenbankagnostische-persistenz[ADR-006], xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]).
-| Response | (a) Unchanged building blocks are not stored again. (b) Besides the PDF, a letter occupies only its snapshot and metadata. (c) Versions without a letter are removed after a retention period.
-| Response Measure | (a) Growth of the database per new version at most the size of the changed building block plus the metadata of the version; the exact bound is set with issue #112. (b) Bytes per snapshot: against the baseline at most +3 %, absolute budget open. (c) A test proves that an unreferenced version is removed after the period and that a version with a letter is never removed.
+| Response | (a) Unchanged building blocks are not stored again. (b) Besides the PDF, a letter occupies only its snapshot and metadata. (c) A version without a reference from a saved letter is removed after a retention period. The active published version is kept, even when no saved letter refers to it.
+| Response Measure | (a) Growth of the database per new version at most the size of the changed building block plus the metadata of the version; the exact bound is set with issue #112. (b) Bytes per snapshot: against the baseline at most +3 %, absolute budget open. (c) Tests prove that an unreferenced version is removed after the period, that a version referred to by a saved letter is never removed, and that the active published version is never removed.
 |===
 
 === Rationale
@@ -52,7 +52,9 @@ ADR-007 keeps every version, and every version grows the database for as long
 as the host runs the library. Sustainability ranks above traceability to
 template versions (xref:quality-goals[QG-006 before QG-005]); the owner
 therefore allows removing versions that no letter refers to. Versions with a
-letter stay, because the letter must be assigned to its versions.
+letter stay, because the letter must be assigned to its versions
+(confirmed by the owner in the review of PR #120). The active published
+version stays as well, because new letters are created from it.
 
 === Measurement
 
@@ -69,8 +71,11 @@ letter stay, because the letter must be assigned to its versions.
 
 === Assumptions
 
-* The retention period for unreferenced versions is proposed as 90 days; it is
-  decided with the change to ADR-007 (issue #112).
+* The retention period for unreferenced versions is proposed as 90 days,
+  counted from the moment the version becomes eligible for cleanup, for
+  example when a newer version is published. The owner considers 90 days
+  plausible (review of PR #120); the period is decided with the change to
+  ADR-007 (issue #112).
 * Today ADR-007 keeps every version. Until issue #112 is accepted, (a) and (c)
   are targets without an implementation.
 
@@ -91,8 +96,10 @@ include::generated/qs-018-growth-of-database-and-template-versions-traceability.
 
 === Open Questions
 
-* When does a version count as unreferenced, for example a published version
-  that only previews used?
+* Which references besides saved letters keep a version, for example open
+  snapshots of a preview? Decided in issue #112.
+* Is the period long enough to return to the previous version? Decided in
+  issue #112.
 * Absolute budget per snapshot, after the first reference run.
 
 === Review Notes
