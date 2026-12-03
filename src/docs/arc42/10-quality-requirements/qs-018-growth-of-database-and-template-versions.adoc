@@ -5,7 +5,7 @@ title: 'Growth of the database and the template versions'
 status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'A new template version grows the database by about the size of the change, a saved letter by a bounded snapshot, and unreferenced versions are removed.'
 derived_from:
 - type: external
@@ -24,6 +24,11 @@ metadata_version: '1.0'
 === Status
 
 Proposed.
+
+Reviewed by the owner as a target description in PR #120 on 2026-12-03
+(issue #111). The scenario is accepted after the first reference run and the
+owner's confirmation of the absolute budgets (issue #119), and after the
+rules for deduplication and cleanup are decided (issue #112).
 
 Drafted with AI assistance from the clarification with the owner on
 2026-12-03 (xref:quality-goals[QG-006], epic #110). The tolerances of the
