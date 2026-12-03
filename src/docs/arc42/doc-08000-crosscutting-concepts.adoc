@@ -7,7 +7,7 @@ owner: 'Architecture'
 created: '2026-11-14'
 reviewed: false
 generated: false
-summary: 'Threat model, security, testing, observability, error handling, accessibility and placeholders.'
+summary: 'Threat model, security, testing, observability, error handling, accessibility, domain model with aggregates and state lifecycles, and placeholders.'
 tags:
 - arc42
 - concepts
@@ -149,6 +149,178 @@ conventions for types in the domain model:
   and no aggregate gets a Gradle module of its own (owner, 2026-11-21). ArchUnit
   checks that the aggregate packages form no cycle and that the root package
   knows none of them.
+
+[[domain-model-aggregates]]
+=== Aggregates and Their Relations
+
+The domain model has four aggregates. They refer to each other only by
+identity, never by object reference: a use case loads each aggregate through
+its own repository. Snapshot and letter refer to exactly one version of a
+letterhead and of a letter template through `VersionReference`; the version
+itself stays inside the aggregate of its template.
+
+[plantuml,fachmodell-aggregate,svg]
+----
+@startuml
+hide empty members
+skinparam packageStyle rectangle
+skinparam classAttributeIconSize 0
+hide circle
+
+class "PDF" as pdf <<in the DocumentStore, outside the domain model>> #white;line.dashed
+
+package "template" {
+  class Letterhead <<AggregateRoot>> {
+    id : TemplateId
+    name
+    type : LetterheadType
+  }
+  class LetterTemplate <<AggregateRoot>> {
+    id : TemplateId
+    name
+    letterhead : TemplateId
+    referenceType
+  }
+  class VersionSequence <<package-internal>>
+  class TemplateVersion <<Entity>> {
+    number : VersionNumber
+    state : TemplateVersionState
+    content
+    sampleData : DataContext
+  }
+  class VersionReference <<ValueObject>> {
+    template : TemplateId
+    number : VersionNumber
+  }
+  Letterhead *-- "1" VersionSequence
+  LetterTemplate *-- "1" VersionSequence
+  VersionSequence *-- "1..*" TemplateVersion
+  TemplateVersion ..> VersionReference : identity
+}
+
+package "snapshot" {
+  class Snapshot <<AggregateRoot>> {
+    id : SnapshotId
+    user : UserId
+    reference : BusinessReference
+    letterhead : VersionReference
+    letterTemplate : VersionReference
+    state : SnapshotState
+    expiry
+  }
+}
+
+package "letter" {
+  class Letter <<AggregateRoot>> {
+    id : LetterId
+    snapshot : SnapshotId
+    reference : BusinessReference
+    letterhead : VersionReference
+    letterTemplate : VersionReference
+    document : DocumentReference
+    pdfChecksum : Checksum
+    pdfSize : PdfSize
+    created
+    state : LetterState
+  }
+}
+
+package "domain.model (shared value types)" as root {
+  class UserId <<ValueObject>>
+  class BusinessReference <<ValueObject>>
+  class DataContext <<ValueObject>>
+  class Checksum <<ValueObject>>
+}
+
+LetterTemplate ..> Letterhead : letterhead\n(TemplateId)
+Snapshot ..> TemplateVersion : letterhead,\nletterTemplate\n(VersionReference)
+Letter ..> Snapshot : created from, consumes\n(SnapshotId, at most one letter)
+Letter ..> TemplateVersion : letterhead,\nletterTemplate\n(VersionReference)
+Letter ..> pdf : document\n(DocumentReference)
+Snapshot ..> root
+Letter ..> root
+TemplateVersion ..> root
+@enduml
+----
+
+* **Letterhead and letter template** (`template`) each own their versions in
+  a package-internal `VersionSequence`, which secures the rules across all
+  versions: at most one draft, at most one published version
+  (xref:adr-022-eine-veroeffentlichte-version-je-vorlage[ADR-022]). A letter
+  template names its letterhead by `TemplateId`, not by version; which
+  letterhead version a letter uses is fixed in the snapshot.
+* **Snapshot** (`snapshot`) holds the data context of a preview for 30 minutes
+  (`Snapshot.VALIDITY`). It is bound to the user, the business reference and
+  both template versions (xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]).
+* **Letter** (`letter`) arises only from a snapshot: `Letter.fromSnapshot`
+  takes reference and template versions from the snapshot and returns the
+  consumed snapshot alongside the letter (`LetterFromSnapshot`), so that one
+  snapshot yields at most one letter
+  (xref:adr-021-hoechstens-ein-schreiben-je-snapshot[ADR-021]). The PDF
+  itself is not part of the aggregate; the letter knows it by
+  `DocumentReference`, size and checksum
+  (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025],
+  xref:adr-026-transport-and-verification-of-pdfs[ADR-026]).
+
+[[domain-model-states]]
+=== State Lifecycles
+
+The diagrams show the transitions as the domain model implements them. Every
+transition returns a new instance; a forbidden transition results in
+`IllegalStateTransition` or `IllegalStateException`.
+
+.Template version (`TemplateVersionState`), for letterheads and letter templates alike
+[plantuml,fachmodell-zustand-vorlagenversion,svg]
+----
+@startuml
+hide empty description
+[*] --> DRAFT : create (version 1)\nnewDraft (only without a draft)
+DRAFT --> DRAFT : changeDraft
+DRAFT --> PUBLISHED : publishDraft\n(content not blank)
+PUBLISHED --> SUPERSEDED : publishDraft of the\nnext version
+PUBLISHED --> WITHDRAWN : withdraw
+SUPERSEDED : immutable, not usable\nfor new letters
+WITHDRAWN : immutable, not usable\nfor new letters
+@enduml
+----
+
+Publishing a draft supersedes the previously published version in the same
+step. After `withdraw` the template has no published version until the next
+draft is published.
+
+.Snapshot (`SnapshotState`)
+[plantuml,fachmodell-zustand-snapshot,svg]
+----
+@startuml
+hide empty description
+[*] --> Open : create\n(with data context)
+Open --> Consumed : Letter.fromSnapshot\n(not expired)
+Open : holds the data context
+Consumed : without data context
+@enduml
+----
+
+Expiry is not a state but a check against `now`: after `expiry` a snapshot is
+unusable in both states, and the use case treats it like a non-existent one.
+A consumed snapshot stays until its expiry so that a retry can check owner and
+permission and find the letter.
+
+.Letter (`LetterState`)
+[plantuml,fachmodell-zustand-schreiben,svg]
+----
+@startuml
+hide empty description
+[*] --> Visible : Letter.fromSnapshot
+Visible --> LogicallyDeleted : logicallyDeleted\n(DeletionDecision logical)
+Visible --> [*] : hard deletion\n(DeletionDecision hard)
+LogicallyDeleted : keeps its PDF,\nappears in no list
+@enduml
+----
+
+The host decides through its deletion policy how a letter is deleted
+(`DeletionDecision`: hard, logical or blocked). A hard deleted letter has no
+state; it is removed together with its PDF. A blocked deletion leaves the
+letter visible.
 
 == Placeholders
 
