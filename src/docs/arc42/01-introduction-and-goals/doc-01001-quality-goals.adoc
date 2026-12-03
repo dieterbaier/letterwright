@@ -18,7 +18,8 @@ metadata_version: '1.0'
 
 The goals are ranked. When two goals conflict, the goal with the higher
 priority wins. The ranking was set by the owner on 2026-12-03 (issue #110) and
-is proposed until the owner accepts it in the review of issue #111.
+accepted by the owner after the review of PR #120 (issue #111), together with
+the split of QG-005.
 
 [cols="1,1,2,4", options="header"]
 |===
