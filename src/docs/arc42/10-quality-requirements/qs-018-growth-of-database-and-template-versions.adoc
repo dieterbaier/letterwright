@@ -35,6 +35,8 @@ of (a) and (c) follow
 xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028], and the
 baseline and accepted-regression rules follow ADR-027 and ADR-029. This is a
 change of content; the scenario goes back to the owner's review.
+The physical size of the database is report-only, without a gate, by the
+owner's decision of 2026-12-03 (review of PR #122).
 
 Drafted with AI assistance from the clarification with the owner on
 2026-12-03 (xref:quality-goals[QG-006], epic #110). The tolerances of the
@@ -54,7 +56,7 @@ regression gate applies.
 | Environment | Normal operation. Measured in the build pipeline against the database of the integration tests.
 | Artifact | Persistence of templates, versions and snapshots (xref:adr-006-datenbankagnostische-persistenz[ADR-006], xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]).
 | Response | (a) Unchanged images are not stored again; versions share them. HTML content and sample data are stored per version. (b) Besides the PDF, a letter occupies only its snapshot and metadata. (c) A superseded or withdrawn version is removed 90 days after it became eligible, once no protection applies, together with the images no other version uses. Protected are: versions a saved letter refers to, also a logically deleted one until its physical deletion; versions a stored snapshot refers to, open or consumed; the active published version; the newest released version, even when withdrawn; its direct predecessor, that is the previous released version; and drafts.
-| Response Measure | (a) Logical payload per new version at most the bytes of its HTML content, its sample data, the images not yet stored, and its metadata and image links (xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]). Physical overhead of the database (pages, indexes, LOB storage) is measured as table size against the baseline, at most +3 %. (b) Bytes per snapshot: against the baseline at most +3 %, absolute budget open. (c) Tests on every supported database prove that a version without protection is removed after the period with its no longer shared images; that each protection condition on its own keeps a version; that an image shared by several versions stays until the last of them is removed; and that concurrent saving, image reuse and cleanup runs, and a rollback during removal, never remove data still needed.
+| Response Measure | (a) Logical payload per new version at most the bytes of its HTML content, its sample data, the images not yet stored, and its metadata and image links (xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]). Physical size of the database (pages, indexes, LOB storage, free space) is measured and reported per supported database and reference stimulus, without a gate. (b) Bytes per snapshot: against the baseline at most +3 %, absolute budget open. (c) Tests on every supported database prove that a version without protection is removed after the period with its no longer shared images; that each protection condition on its own keeps a version; that an image shared by several versions stays until the last of them is removed; that a protection condition appearing during removal rolls it back completely; that a stale copy of a template never restores a removed version; and that concurrent saving, image reuse and cleanup runs, and a rollback during removal, never remove data still needed.
 |===
 
 === Rationale
@@ -76,7 +78,12 @@ because it is a few KB (ADR-028).
 * *Bytes:* (a) the logical payload, computed from the stored HTML content,
   sample data, new image bytes and metadata of the version; and the physical
   size of the tables of the library before and after the stimulus, measured in
-  the database of the integration tests.
+  the database of the integration tests for each supported database.
+* *Physical size is report-only* by the owner's decision of 2026-12-03
+  (review of PR #122): in `budgets.json` it has the kind `report`, the logical
+  payload and the bytes per snapshot the kind `gate` (ADR-027, ADR-029). A
+  missing expected value fails closed for both kinds. A budget or gate for the
+  physical size is decided only after reproducible measurements (#117, #119).
 
 * *Baseline:* the values of the last complete and successful run on `main`,
   kept on the branch `resource-baseline` (ADR-027). A run on `main` that
