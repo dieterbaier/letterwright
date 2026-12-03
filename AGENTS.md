@@ -158,6 +158,14 @@ thin routing wrappers instead of hand-writing them:
 - Die Pipeline `.github/workflows/architekturdoku.yml` prüft und baut die
   Architekturdoku bei jedem Pull Request. Auf GitHub Pages veröffentlicht wird
   nur der Stand von `main`.
+- Das Label `accepted-regression` hebt den Ressourcen-Gate auf (ADR-029).
+  Agenten setzen es nur nach ausdrücklicher Einzelfreigabe des menschlichen
+  Owners für genau diesen Pull Request. Die Freigabe nennt den Head-Commit
+  (SHA), die betroffenen Messgrößen und eine nachvollziehbare Begründung mit
+  einem höherrangigen Qualitätsziel. Ein neuer Commit macht sie ungültig; dann
+  ist eine neue Freigabe nötig. Keine autonome Freigabe, keine pauschale
+  Delegation. Agenten simulieren nie eine Freigabe des Owners, auch nicht als
+  Kommentar unter dessen Konto ohne seine Anweisung.
 - Commit-Nachrichten, Pull Requests, Issue- und Review-Kommentare enthalten
   **keine Links auf KI-Sessions** (z. B. `claude.ai/code/session_...`) und
   keinen `Claude-Session:`-Trailer.
