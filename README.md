@@ -7,6 +7,27 @@ documents for download. Background: issue #1.
 
 **Architecture documentation:** https://dieterbaier.github.io/letterwright/
 
+## Quality goals
+
+The ranked quality goals drive every architecture decision; a higher-ranked
+goal wins a conflict
+(`src/docs/arc42/01-introduction-and-goals/doc-01001-quality-goals.adoc`):
+
+1. Accessibility and standards conformance (QG-001)
+2. Fidelity of preview and PDF (QG-002)
+3. Integrability into host applications (QG-004)
+4. **Sustainability: resource consumption (QG-006)**
+5. Maintainability by business users (QG-003)
+
+Sustainability means that every letter costs as little memory, CPU time and
+transferred data as possible: in the host's JVM, in the clerk's browser and in
+the build. Like every quality goal, it is checked automatically. The pipeline
+measures allocated bytes, CPU time, heap, browser CPU and transferred bytes
+against the baseline of `main` and fails a pull request that exceeds its
+tolerance or budget (QS-015 to QS-018, ADR-027, ADR-029). Every run on `main`
+reports a model-based carbon estimate per letter life cycle (QS-019). Template
+versions that nothing refers to any more are cleaned up (ADR-028). Epic: #110.
+
 ## Language
 
 The base language of the domain is **German**. The library comes from German
@@ -42,6 +63,7 @@ As of December 2026:
 | #8 | Letterhead maintenance by business users | ⏳ Not started |
 | #9 | Letter template maintenance with placeholders and blocks | ⏳ Not started |
 | #11 | Example application, integration docs and release | ⏳ Not started (wireframe done) |
+| #110 | Sustainability: measure and check resource consumption | 🟡 Started: quality goal QG-006, scenarios QS-015 to QS-019 and ADR-027 to ADR-029 written; measurements (#115 to #118) and budgets (#119) open |
 
 The issues on GitHub carry the details; the progress of the active topics is in
 `progress/`.
