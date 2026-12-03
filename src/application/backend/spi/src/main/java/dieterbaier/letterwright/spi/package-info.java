@@ -5,7 +5,9 @@
  * <p>The host implements three interfaces: {@link dieterbaier.letterwright.spi.PlaceholderDataProvider},
  * {@link dieterbaier.letterwright.spi.AuthorizationCheck} (optional, the starter ships a default implementation) and
  * {@link dieterbaier.letterwright.spi.DeletionPolicy}. Optionally, the callback
- * {@link dieterbaier.letterwright.spi.LetterSaveCallback} is added (ADR-023); it does not count among these three.
+ * {@link dieterbaier.letterwright.spi.LetterSaveCallback} (ADR-023) and the storage
+ * {@link dieterbaier.letterwright.spi.DocumentStorage} for the host's DMS (ADR-025) are added; they do not count among
+ * these three.
  *
  * <p>For all types of this package:
  * <ul>
