@@ -14,11 +14,17 @@ import dieterbaier.letterwright.domain.model.snapshot.SnapshotId;
 import dieterbaier.letterwright.domain.model.template.VersionNumber;
 import dieterbaier.letterwright.domain.model.template.VersionReference;
 import dieterbaier.letterwright.domain.model.template.TemplateId;
+import dieterbaier.letterwright.adapter.out.host.HostDocumentStore;
 import dieterbaier.letterwright.spi.AuthorizationRequest;
 import dieterbaier.letterwright.spi.AuthorizationCheck;
 import dieterbaier.letterwright.spi.DataContext;
 import dieterbaier.letterwright.spi.DeletionDecision;
 import dieterbaier.letterwright.spi.DeletionPolicy;
+import dieterbaier.letterwright.spi.DocumentKey;
+import dieterbaier.letterwright.spi.DocumentStorage;
+import dieterbaier.letterwright.spi.LoadResult;
+import dieterbaier.letterwright.spi.RemoveResult;
+import dieterbaier.letterwright.spi.StoreRequest;
 import dieterbaier.letterwright.spi.LetterSaveCallback;
 import dieterbaier.letterwright.spi.CallbackResult;
 import dieterbaier.letterwright.spi.PlaceholderDataProvider;
@@ -27,6 +33,8 @@ import dieterbaier.letterwright.spi.LetterTemplateId;
 import dieterbaier.letterwright.spi.TemplateAction;
 import dieterbaier.letterwright.usecases.out.Permissions;
 import dieterbaier.letterwright.usecases.out.DeletionRules;
+import dieterbaier.letterwright.usecases.out.DocumentStore;
+import dieterbaier.letterwright.usecases.out.ReadOutcome;
 import dieterbaier.letterwright.usecases.out.PlaceholderDataSource;
 import dieterbaier.letterwright.usecases.out.SaveCallback;
 import java.time.Instant;
@@ -40,7 +48,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
-/** Also the bridge to the scenario "Without a callback of the host the library accepts every new letter" in letter-save-callback.feature. */
+/**
+ * Also the bridge to the scenario "Without a callback of the host the library accepts every new letter" in
+ * letter-save-callback.feature and to "With a document storage of the host, the PDFs are stored only there" in
+ * document-storage.feature.
+ */
 class LetterwrightAutoConfigurationTest {
 
     private static final dieterbaier.letterwright.spi.BusinessReference CUSTOMER =
@@ -135,6 +147,47 @@ class LetterwrightAutoConfigurationTest {
         context.withUserConfiguration(RequiredSpi.class, RejectingCallback.class, AnotherCallback.class)
                 .run(running -> assertThat(running).hasFailed()
                         .getFailure().hasRootCauseInstanceOf(NoUniqueBeanDefinitionException.class));
+    }
+
+    @Test
+    void withADocumentStorageOfTheHostThePdfsAreStoredOnlyThere() {
+        context.withUserConfiguration(RequiredSpi.class, Dms.class).run(running -> {
+            assertThat(running).hasSingleBean(DocumentStore.class);
+            assertThat(running.getBean(DocumentStore.class)).isInstanceOf(HostDocumentStore.class);
+            assertThat(running.getBean(DocumentStore.class).read(new DocumentReference("dms/1")))
+                    .isEqualTo(new ReadOutcome.Missing());
+        });
+    }
+
+    /** The database store follows with #6; until then there is no document store without the host's DMS. */
+    @Test
+    void withoutDocumentStorageTheHostsDmsIsNotUsed() {
+        context.withUserConfiguration(RequiredSpi.class)
+                .run(running -> assertThat(running).doesNotHaveBean(HostDocumentStore.class));
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    static class Dms {
+
+        @Bean
+        DocumentStorage documentStorage() {
+            return new DocumentStorage() {
+                @Override
+                public DocumentKey store(StoreRequest request) {
+                    return new DocumentKey("dms/1");
+                }
+
+                @Override
+                public LoadResult load(DocumentKey key) {
+                    return LoadResult.missing();
+                }
+
+                @Override
+                public RemoveResult remove(DocumentKey key) {
+                    return RemoveResult.missing();
+                }
+            };
+        }
     }
 
     @Configuration(proxyBeanMethods = false)
