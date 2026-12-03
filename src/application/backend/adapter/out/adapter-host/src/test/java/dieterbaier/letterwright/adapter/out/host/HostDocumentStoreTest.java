@@ -106,6 +106,42 @@ class HostDocumentStoreTest {
                 .hasMessageContaining((PDF.length - 1) + " of " + PDF.length);
     }
 
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"skip", "skipNBytes"})
+    void skippingThePdfInsteadOfReadingItIsRefused(String way) {
+        storage.storing = request -> {
+            try {
+                if (way.equals("skip")) {
+                    request.content().skip(request.size());
+                } else {
+                    request.content().skipNBytes(request.size());
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            return KEY_IN_SPI;
+        };
+
+        assertThatThrownBy(this::put).isInstanceOf(UncheckedIOException.class)
+                .hasRootCauseMessage("The stream of the PDF must be read, not skipped");
+    }
+
+    @Test
+    void skippingNothingIsHarmless() {
+        storage.storing = request -> {
+            try {
+                assertThat(request.content().skip(0)).isZero();
+                assertThat(request.content().skip(-1)).isZero();
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            readCompletely(request.content(), "readAllBytes");
+            return KEY_IN_SPI;
+        };
+
+        assertThat(put()).isEqualTo(DOCUMENT);
+    }
+
     @Test
     void theHostCannotReadThePdfAfterStoringHasEnded() {
         List<InputStream> kept = new ArrayList<>();
@@ -120,6 +156,7 @@ class HostDocumentStoreTest {
         assertThatThrownBy(later::read).isInstanceOf(IOException.class).hasMessageContaining("within store");
         assertThatThrownBy(() -> later.read(new byte[1], 0, 1)).isInstanceOf(IOException.class);
         assertThatThrownBy(later::available).isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> later.skip(1)).isInstanceOf(IOException.class).hasMessageContaining("within store");
     }
 
     @Test

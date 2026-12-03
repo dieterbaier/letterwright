@@ -21,7 +21,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Stores the PDFs in the host's DMS through its {@link DocumentStorage} (ADR-025, ADR-026). The host lies outside the
  * trust boundary: if it returns {@code null} or reports a stored PDF without having read the stream completely, the
- * adapter reports this as {@link HostContractViolated}. It passes an exception of the host through unchanged; it is a
+ * adapter reports this as {@link HostContractViolated}. Skipped bytes do not count as read. It passes an exception of the host through unchanged; it is a
  * technical error.
  *
  * <p>Whether a loaded PDF is unchanged, the core decides with size and checksum; the adapter passes the host's stream
@@ -115,6 +115,20 @@ public final class HostDocumentStore implements DocumentStore {
             int count = pdf.read(target, offset, length);
             read += Math.max(count, 0);
             return count;
+        }
+
+        /**
+         * Skipping is refused: the default of {@link InputStream} would skip by reading and count the skipped bytes as
+         * read, so a host could return a key without having received the PDF. {@code skipNBytes} falls back to
+         * {@link #read()} when {@code skip} returns 0, so returning 0 would not prevent it; an exception does.
+         */
+        @Override
+        public long skip(long count) throws IOException {
+            checkLent();
+            if (count > 0) {
+                throw new IOException("The stream of the PDF must be read, not skipped");
+            }
+            return 0;
         }
 
         @Override
