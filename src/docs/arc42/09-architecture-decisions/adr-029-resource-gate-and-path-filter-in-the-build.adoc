@@ -57,6 +57,11 @@ relations:
   status: proposed
   rationale: 'Every run on main reports the runner minutes of the run, without a gate.'
   reviewed: false
+- type: depends_on
+  target: ADR-027-tools-for-resource-measurement-and-carbon-estimate
+  status: proposed
+  rationale: 'ADR-027 owns the storage and semantics of the baseline, the metric kinds and the main side that the gate relies on.'
+  reviewed: false
 - type: affects
   target: QS-011-testabdeckung-als-build-gate
   status: proposed
@@ -110,7 +115,7 @@ From the clarification of epic #110:
 | Bytes per snapshot | +3 % | xref:qs-018-growth-of-database-and-template-versions[QS-018]
 | Physical database size (pages, indexes, LOB, free space) per supported database and reference stimulus | none, reported only | xref:qs-018-growth-of-database-and-template-versions[QS-018]
 |===
-* *Absolute budgets:* every value also gets an absolute budget, set after the
+* *Absolute budgets:* every gate metric also gets an absolute budget, set after the
   first reference run on `main` as the measured value plus 20 % headroom and
   confirmed by the owner (issue #119). Until then only the regression gate
   applies.
@@ -158,7 +163,7 @@ individual owner decisions; this ADR proposes them for acceptance.
 ** `gate`: aggregates all of the above.
 ** `baseline-publish`: runs only on `main`, needs `gate` and runs only if
    `gate` succeeded. It is the only job with `contents: write`. It publishes
-   the baseline as ADR-027 (issue #113) defines.
+   the baseline as xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] defines.
 . *The filter fails closed.*
 ** On a push to `main`, everything runs.
 ** Shared build files run everything: the Gradle wrapper, build scripts,
@@ -186,7 +191,7 @@ individual owner decisions; this ADR proposes them for acceptance.
   approval, and decides. After an approval, only `resource-verdict` and `gate`
   are re-run; the measurement is not repeated.
 . *Fixed measuring platform.* The resource measurements run on one fixed
-  platform: Java 21, the measuring base of ADR-027 (issue #113), and Node 24,
+  platform: Java 21, the measuring base of xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027], and Node 24,
   a proposal of the reviewer. The versions of the JDK, Node, the browser and
   the measuring tools are pinned, so that values stay comparable. The
   compatibility matrix of ADR-011 (Java 21 and 25, Node 22.22.2, 24 and 26)
@@ -210,7 +215,7 @@ individual owner decisions; this ADR proposes them for acceptance.
   technical proof of a human approval: agents work with the owner's
   credentials. The human part is secured by the project rule in `AGENTS.md`
   and by the audit trail in the pull request.
-. *Baseline: `main` side in ADR-027.* ADR-027 (issue #113) owns the `main`
+. *Baseline: `main` side in xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027].* xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] owns the `main`
   side and the baseline: the branch `resource-baseline` and its publication by
   `baseline-publish` after a successful `gate`, fast-forward only with an
   ancestor and compare-and-swap check, so that an older run never overwrites
@@ -248,7 +253,7 @@ individual owner decisions; this ADR proposes them for acceptance.
   automatically.
 . *Noise.* The historical baseline of `main` stays the primary comparison.
   The risk that CPU time or TaskDuration vary on shared runners is tracked as
-  R-011 (issue #113). Before the gate fails pull requests, a series of runs
+  xref:r-011-noise-of-resource-measurements-on-shared-runners[R-011]. Before the gate fails pull requests, a series of runs
   shows that the measurements repeat within their tolerances. If noise is
   shown, an A/B measurement of the merge base on the same runner is an
   explicitly ruled escalation or a diagnostic, never a silent replacement of
@@ -264,10 +269,10 @@ individual owner decisions; this ADR proposes them for acceptance.
   latest before the resource gate becomes binding.
 . *Left to the implementation issues.* The concrete list of paths that are
   irrelevant for `build.yml` (issues #115 to #117) and the proof of
-  repeatability before the gate becomes binding (issue #119, R-011).
+  repeatability before the gate becomes binding (issue #119, xref:r-011-noise-of-resource-measurements-on-shared-runners[R-011]).
 
 The measuring tools and the format of the result and baseline files are
-decided in ADR-027 (issue #113). This ADR decides only how the build uses them.
+decided in xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]. This ADR decides only how the build uses them.
 
 === Context
 
@@ -450,8 +455,7 @@ environment allows self-review; L4 would still not use the label.
 * Regressions within the tolerance add up, because the baseline follows `main`.
   Only the absolute budgets bound that drift; until issue #119 there is no
   bound.
-* CPU time and TaskDuration measured on shared runners vary (R-011, issue
-  #113). The gate becomes binding only after the measurements prove repeatable.
+* CPU time and TaskDuration measured on shared runners vary (xref:r-011-noise-of-resource-measurements-on-shared-runners[R-011]). The gate becomes binding only after the measurements prove repeatable.
 * The check of the approval cannot tell the owner from an agent working with
   the owner's credentials. It relies on the project rule in `AGENTS.md`.
 * Until required checks exist, a red `gate` does not prevent a merge.
@@ -485,7 +489,7 @@ include::generated/adr-029-resource-gate-and-path-filter-in-the-build-traceabili
 
 === Assumptions
 
-* The measurements of ADR-027 (issue #113) produce one comparable value per
+* The measurements of xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] produce one comparable value per
   load and metric and report a missing value as missing, never as 0.
 * The owner remains the only user with the `admin` permission.
 

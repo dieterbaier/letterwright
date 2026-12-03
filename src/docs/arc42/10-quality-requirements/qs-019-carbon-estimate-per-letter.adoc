@@ -73,7 +73,7 @@ it. The SCI makes the parts comparable in one unit.
   (4) and (5) HGB], counted from the end of the year of receipt or dispatch.
   The actual retention is decided by the host (RB-10).
 * *Method:* a model-based estimate following the method of the Software
-  Carbon Intensity specification (ADR-027), from measured proxies and model
+  Carbon Intensity specification (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]), from measured proxies and model
   assumptions. It does not claim conformance with ISO/IEC 21031 and says
   nothing about a real host installation.
 * *Scope:* operational emissions O (energy times carbon intensity) and the
@@ -103,7 +103,7 @@ it. The SCI makes the parts comparable in one unit.
 * *Runner minutes:* of the run, read from the GitHub API. Reported only.
 * *Report:* job summary of the run on `main` and the result as a JSON
   workflow artifact; the history is kept on the branch `resource-baseline`
-  (ADR-027).
+  (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]).
 * All parameters are configurable, with unit and source, under a model
   version that the report states.
 
@@ -132,7 +132,7 @@ include::generated/qs-019-carbon-estimate-per-letter-traceability.adoc[leveloffs
 === Open Questions
 
 * None. The report is kept in the job summary and as a JSON artifact, with
-  its history on the branch `resource-baseline` (ADR-027, review of PR #123).
+  its history on the branch `resource-baseline` (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027], review of PR #123).
 
 === Review Notes
 

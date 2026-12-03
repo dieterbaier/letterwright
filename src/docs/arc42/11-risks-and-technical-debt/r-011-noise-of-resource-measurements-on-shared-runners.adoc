@@ -47,7 +47,7 @@ metadata_version: '1.0'
 Proposed.
 
 This risk was identified with AI assistance in the architecture reviews of
-PR #121 (gate, ADR-029) and PR #123
+PR #121 (gate, xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]) and PR #123
 (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]).
 It is shared by both decisions. It must not be treated as accepted until the
 owner has reviewed it.
@@ -82,7 +82,7 @@ or to real regressions that pass, and in the end to a gate that nobody trusts.
 
 === Mitigation Options
 
-* *Fixed measuring platform* (ADR-027): Java 21 with pinned patch version,
+* *Fixed measuring platform* (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]): Java 21 with pinned patch version,
   pinned Node, Playwright and Chromium, fixed heap and processor count,
   median of 5 repetitions after warm-up.
 * *Proxies with low noise first:* allocated bytes, transferred bytes and
@@ -96,19 +96,19 @@ or to real regressions that pass, and in the end to a gate that nobody trusts.
   it. A metric that does not meet the criterion is reported but not gated
   until it does.
 * *Historic baseline stays primary:* the baseline of `main` on the branch
-  `resource-baseline` (ADR-027) remains the reference of the gate.
+  `resource-baseline` (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]) remains the reference of the gate.
 * *Controlled A/B measurement as escalation:* where variance is proven for a
   metric, the job measures the merge base and the head of the pull request in
   the same job on the same runner, alternating the repetitions. This is a
   diagnostic, and it replaces the comparison with the historic baseline for
-  that metric only under an explicit rule in ADR-029 that the owner has
+  that metric only under an explicit rule in xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029] that the owner has
   approved, never silently.
 * *Record the runner:* runner image and CPU model are stored with every
   result, so that outliers can be traced to a runner change.
 
 === Decision or Acceptance
 
-Not decided. The owner reviews the risk together with ADR-027 and ADR-029.
+Not decided. The owner reviews the risk together with xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] and xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029].
 
 === Impact
 
@@ -129,7 +129,7 @@ include::generated/r-011-noise-of-resource-measurements-on-shared-runners-tracea
 
 * None for the risk itself. The repeatability criterion per metric is decided
   in #119; the conditions under which the A/B measurement may decide a metric
-  belong to ADR-029.
+  belong to xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029].
 
 === Review Notes
 

@@ -486,7 +486,7 @@ Before acceptance, the owner confirms:
 * the rules on referential integrity, removal of images, version numbers and
   operation, which answer the findings of the review of PR #122;
 * the replacement of the invariant of ADR-018 by the high-water mark;
-* R-012 as the risk of the cleanup, with its mitigation;
+* xref:r-012-cleanup-removes-template-data-still-needed[R-012] as the risk of the cleanup, with its mitigation;
 * the changed QS-018 (a) and (c), which goes back to review;
 * the order of removal (links before the version, then unreferenced images)
   and the revision raised by the cleanup.

@@ -31,7 +31,7 @@ bytes include headers and are measured for the cold and the warm preview
 separately, a revalidation counts as a request, and baseline and accepted
 regression follow the rules of
 xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] and
-ADR-029. These changes need the owner's review.
+xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]. These changes need the owner's review.
 
 Reviewed by the owner as a target description in PR #120 on 2026-12-03
 (issue #111). The scenario is accepted after the first reference run and the
@@ -80,7 +80,7 @@ between letters; they need to be transferred only once.
 * *Bundle size:* the built packages, compressed with gzip.
 
 * *Baseline:* the values of the last complete and successful run on `main`,
-  kept on the branch `resource-baseline` (ADR-027). A run on `main` that
+  kept on the branch `resource-baseline` (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]). A run on `main` that
   exceeds a budget fails, alerts visibly and leaves the baseline unchanged.
   A missing expected value never passes.
 * *When:* in a pull request when backend or frontend code changes, on `main`
@@ -90,7 +90,7 @@ between letters; they need to be transferred only once.
   approval names the head commit, the affected metrics and a reason that
   refers to a higher-ranked quality goal; a new commit voids it. The label
   lifts neither technical failures nor missing values. After the merge, the
-  baseline follows (ADR-029).
+  baseline follows (xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]).
 
 === Assumptions
 

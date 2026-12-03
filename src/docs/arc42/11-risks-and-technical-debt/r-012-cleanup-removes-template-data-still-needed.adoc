@@ -66,16 +66,16 @@ saves, or versions with a missing image.
 === Mitigation Options
 
 * Foreign keys without cascading deletes on every reference to a version and
-  an image, for both template types (ADR-028, ADR-006). Under concurrency a
+  an image, for both template types (xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028], ADR-006). Under concurrency a
   removal fails rather than succeeds.
-* The removal in one transaction under a lock on the template (ADR-028):
+* The removal in one transaction under a lock on the template (xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]):
   raise the template's revision, check the version, remove its image links,
   delete the version conditionally, then remove only images without links. If
   the version is not deleted, everything is rolled back. The raised revision
   keeps a stale aggregate copy from restoring a removed version.
 * The tests of
   xref:qs-018-growth-of-database-and-template-versions[QS-018] (c) and of
-  ADR-028: each protection condition, identical images across versions, removal
+  xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]: each protection condition, identical images across versions, removal
   of the last reference, concurrent save, reuse and cleanup, a protection
   condition appearing during removal, a stale aggregate copy, and rollback, on
   PostgreSQL and MariaDB/MySQL.
@@ -84,7 +84,7 @@ saves, or versions with a missing image.
 
 === Decision or Acceptance
 
-Open. The owner decides with the acceptance of ADR-028.
+Open. The owner decides with the acceptance of xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028].
 
 === Impact
 
@@ -107,4 +107,4 @@ include::generated/r-012-cleanup-removes-template-data-still-needed-traceability
 
 === Review Notes
 
-* Confirm likelihood, impact and the mitigation before accepting ADR-028.
+* Confirm likelihood, impact and the mitigation before accepting xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028].

@@ -33,7 +33,7 @@ rules for deduplication and cleanup are decided (issue #112).
 Changed on 2026-12-03 in PR #122 (issue #112): response and response measure
 of (a) and (c) follow
 xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028], and the
-baseline and accepted-regression rules follow ADR-027 and ADR-029. This is a
+baseline and accepted-regression rules follow xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] and xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]. This is a
 change of content; the scenario goes back to the owner's review.
 The physical size of the database is report-only, without a gate, by the
 owner's decision of 2026-12-03 (review of PR #122).
@@ -71,7 +71,7 @@ version stays as well, because new letters are created from it. Snapshots,
 the newest released version and its predecessor stay by the owner's direction
 in the review of PR #122. Images make up most of the bytes of a version, so
 sharing them removes most of the copies; text is stored again per version
-because it is a few KB (ADR-028).
+because it is a few KB (xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]).
 
 === Measurement
 
@@ -81,12 +81,12 @@ because it is a few KB (ADR-028).
   the database of the integration tests for each supported database.
 * *Physical size is report-only* by the owner's decision of 2026-12-03
   (review of PR #122): in `budgets.json` it has the kind `report`, the logical
-  payload and the bytes per snapshot the kind `gate` (ADR-027, ADR-029). A
+  payload and the bytes per snapshot the kind `gate` (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027], xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]). A
   missing expected value fails closed for both kinds. A budget or gate for the
   physical size is decided only after reproducible measurements (#117, #119).
 
 * *Baseline:* the values of the last complete and successful run on `main`,
-  kept on the branch `resource-baseline` (ADR-027). A run on `main` that
+  kept on the branch `resource-baseline` (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]). A run on `main` that
   exceeds a budget fails, alerts visibly and leaves the baseline unchanged.
   A missing expected value never passes.
 * *When:* in a pull request when backend or frontend code changes, on `main`
@@ -96,14 +96,14 @@ because it is a few KB (ADR-028).
   approval names the head commit, the affected metrics and a reason that
   refers to a higher-ranked quality goal; a new commit voids it. The label
   lifts neither technical failures nor missing values. After the merge, the
-  baseline follows (ADR-029).
+  baseline follows (xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]).
 
 === Assumptions
 
 * The retention period is 90 days, counted from the moment the version was
   superseded or withdrawn (owner, review of PR #120;
   xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]).
-* Today ADR-007 keeps every version. Until ADR-028 is accepted and #117 is
+* Today ADR-007 keeps every version. Until xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] is accepted and #117 is
   implemented, (a) and (c) are targets without an implementation.
 
 === Impact
