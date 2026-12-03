@@ -1,0 +1,136 @@
+---
+id: R-011-noise-of-resource-measurements-on-shared-runners
+type: Risk
+title: 'Noise of resource measurements on shared runners'
+status: proposed
+owner: 'Architecture'
+created: '2026-12-03'
+reviewed: false
+summary: 'Resource measurements on shared GitHub-hosted runners can vary between runs by more than the tolerances of the regression gate, so that unchanged code fails or real regressions pass. Repeatability is proven before the gate becomes productive; a controlled A/B measurement against the merge base is a diagnostic and an explicitly ruled escalation, not a silent replacement of the baseline.'
+derived_from:
+- type: external
+  description: 'Architecture reviews of PR #121 and PR #123 (2026-12-03): noise as a shared risk of ADR-027 and ADR-029'
+  uri: https://github.com/dieterbaier/letterwright/pull/123
+tags:
+- risk
+- sustainability
+- build
+- ci
+relations:
+- type: depends_on
+  target: ADR-027-tools-for-resource-measurement-and-carbon-estimate
+  status: proposed
+  rationale: 'The risk exists because the proxies are measured on shared runners and compared with a baseline from earlier runs on main.'
+  reviewed: false
+- type: affects
+  target: QS-015-backend-resource-consumption
+  status: proposed
+  rationale: 'CPU time (+15 %) and peak heap (+10 %) of the backend are the values most exposed to differences between runners.'
+  reviewed: false
+- type: affects
+  target: QS-016-preview-resource-consumption-in-the-browser
+  status: proposed
+  rationale: 'TaskDuration and the JavaScript heap in headless Chromium vary with CPU and scheduling of the runner.'
+  reviewed: false
+- type: affects
+  target: QS-017-transferred-bytes
+  status: proposed
+  rationale: 'Transferred bytes and bundle size are almost deterministic; the risk is low but not zero, for example through compression or timing of requests.'
+  reviewed: false
+metadata_version: '1.0'
+---
+[[r-011-noise-of-resource-measurements-on-shared-runners]]
+== R-011: Noise of Resource Measurements on Shared Runners
+
+=== Status
+
+Proposed.
+
+This risk was identified with AI assistance in the architecture reviews of
+PR #121 (gate, ADR-029) and PR #123
+(xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]).
+It is shared by both decisions. It must not be treated as accepted until the
+owner has reviewed it.
+
+=== Risk Statement
+
+Because the resource measurements run on shared GitHub-hosted runners whose
+CPU model, frequency and neighbours change between runs, and because a pull
+request is compared with a baseline from an earlier run on `main`, the
+measured values of unchanged code may vary by more than the tolerances of
+the regression gate, leading to pull requests that fail without a regression
+or to real regressions that pass, and in the end to a gate that nobody trusts.
+
+=== Assessment
+
+[cols="1,3", options="header"]
+|===
+| Field | Value
+| Likelihood | Medium for CPU time and TaskDuration, low for the observed peaks, very low for allocated bytes, transferred bytes and bundle size.
+| Impact | Medium. False failures cost review time and invite routine use of `accepted-regression`; missed regressions weaken QG-006.
+| Priority | Medium.
+| Timeframe | From the first gated run (#115, #116, #119).
+| Confidence | Low. There are no measurements on the runners yet.
+|===
+
+=== Consequences
+
+* Without evidence of repeatability, a failed resource gate says little about
+  the change.
+* Repeated false failures erode the rule that only a higher-ranked quality
+  goal justifies `accepted-regression`.
+
+=== Mitigation Options
+
+* *Fixed measuring platform* (ADR-027): Java 21 with pinned patch version,
+  pinned Node, Playwright and Chromium, fixed heap and processor count,
+  median of 5 repetitions after warm-up.
+* *Proxies with low noise first:* allocated bytes, transferred bytes and
+  bundle size have the tightest tolerances because they barely depend on the
+  runner.
+* *Proof of repeatability before the gate is productive:* #115, #116 and
+  #119 run unchanged code several times on different days and show that the
+  medians of each metric stay within the tolerance; the proposed criterion is
+  half the tolerance over 10 runs, confirmed by the owner. A metric that does
+  not meet the criterion is reported but not gated until it does.
+* *Historic baseline stays primary:* the baseline of `main` on the branch
+  `resource-baseline` (ADR-027) remains the reference of the gate.
+* *Controlled A/B measurement as escalation:* where variance is proven for a
+  metric, the job measures the merge base and the head of the pull request in
+  the same job on the same runner, alternating the repetitions. This is a
+  diagnostic, and it replaces the comparison with the historic baseline for
+  that metric only under an explicit rule in ADR-029 that the owner has
+  approved, never silently.
+* *Record the runner:* runner image and CPU model are stored with every
+  result, so that outliers can be traced to a runner change.
+
+=== Decision or Acceptance
+
+Not decided. The owner reviews the risk together with ADR-027 and ADR-029.
+
+=== Impact
+
+include::generated/r-011-noise-of-resource-measurements-on-shared-runners-impact.adoc[leveloffset=+2]
+
+=== Traceability
+
+include::generated/r-011-noise-of-resource-measurements-on-shared-runners-attributes.adoc[]
+
+ifdef::derived_from_description[]
+==== Derived from
+{derived_from_description}
+endif::[]
+
+include::generated/r-011-noise-of-resource-measurements-on-shared-runners-traceability.adoc[leveloffset=+2]
+
+=== Open Questions
+
+* Which repeatability criterion applies per metric, and how many runs prove
+  it (#119)?
+* Under which conditions does ADR-029 allow the A/B measurement to decide a
+  metric?
+
+=== Review Notes
+
+Confirm likelihood, impact and the mitigation before the gate becomes
+productive (#119).
