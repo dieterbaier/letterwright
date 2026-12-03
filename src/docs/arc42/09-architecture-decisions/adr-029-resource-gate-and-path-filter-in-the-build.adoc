@@ -6,7 +6,7 @@ status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
 reviewed: false
-summary: 'The build gets a resource gate that fails a pull request when a value of QS-015 to QS-018 exceeds its tolerance against the baseline of main or its absolute budget, lifted only by the owner''s label accepted-regression. A path filter in a changes job skips unaffected jobs, and a single aggregating gate job keeps skipped jobs from blocking merges. This revises the rejection of a path filter in ADR-011.'
+summary: 'The build gets a resource gate that fails a pull request when a value of QS-015 to QS-018 exceeds its tolerance against the baseline of main or its absolute budget. Only an approval of the owner for the head commit, the affected metrics and a reason lifts it, marked by the label accepted-regression. A path filter in a changes job skips unaffected jobs, and one aggregating gate job fails closed. This revises the rejection of a path filter in ADR-011.'
 derived_from:
 - type: external
   description: 'Clarification of the quality goal sustainability with the owner on 2026-12-03 (epic #110): tolerances, budgets, label accepted-regression, measurement in pull requests and on main, path filter'
@@ -14,6 +14,9 @@ derived_from:
 - type: external
   description: 'Issue #114: change ADR-011 with the resource gate, the path filter and the override label'
   uri: https://github.com/dieterbaier/letterwright/issues/114
+- type: external
+  description: 'Architecture review and binding owner decisions of 2026-12-03 on PR #121: approval of accepted-regression, budget overrun on main, fail-closed gate, platform, baseline in ADR-027'
+  uri: https://github.com/dieterbaier/letterwright/pull/121
 tags:
 - decision
 - build
@@ -54,7 +57,7 @@ relations:
 - type: affects
   target: QS-011-testabdeckung-als-build-gate
   status: proposed
-  rationale: 'With the path filter, the coverage gate runs only when backend, frontend or build files change. The filter must cover every file that can change the coverage, and main always runs everything.'
+  rationale: 'With the path filter, the coverage gate runs only when the filter finds a relevant change. The filter fails closed, and main always runs everything.'
   reviewed: false
 metadata_version: '1.0'
 ---
@@ -67,7 +70,9 @@ Proposed.
 
 This ADR is AI-assisted and must not be treated as accepted architecture truth
 until reviewed and accepted by the accountable owner. It was drafted from the
-owner's decisions in the clarification of epic #110 and from issue #114.
+owner's decisions in the clarification of epic #110 and from issue #114, and
+reworked after the architecture review and the binding owner decisions of
+2026-12-03 on PR #121.
 
 It extends xref:adr-011-qualitaetsgates-im-build[ADR-011], which is accepted
 and stays unchanged. Where the two differ, this ADR revises one statement of
@@ -75,14 +80,19 @@ ADR-011: the sentence "A filter by changed paths does not pay off at about one
 minute of run time per job." The measurement runs of the resource gate change
 that trade-off. All other gates of ADR-011 keep their wording.
 
+The decision separates three sources: decisions of the owner, recommendations
+of the architecture review that the owner wants to follow in principle, and
+proposals of this draft. Only the first are owner decisions.
+
 === Decision
 
-The owner already decided the following points in the clarification of epic
-#110. This ADR records them:
+==== Decided by the owner
+
+From the clarification of epic #110:
 
 * *Resource gate:* a pull request fails when a measured value exceeds its
-  tolerance against the baseline of the last run on `main`. The values are
-  compared on the median of 5 repetitions:
+  tolerance against the baseline of `main`. The values are compared on the
+  median of 5 repetitions:
 +
 [cols="3,1,2", options="header"]
 |===
@@ -100,52 +110,116 @@ The owner already decided the following points in the clarification of epic
   first reference run on `main` as the measured value plus 20 % headroom and
   confirmed by the owner (issue #119). Until then only the regression gate
   applies.
-* *Accepted regression:* only the owner sets the label `accepted-regression`.
-  The pull request names the higher-ranked quality goal that justifies the
-  regression, that is QG-001, QG-002 or QG-004
-  (xref:quality-goals[ranking of the quality goals]). After the merge, the
-  baseline follows.
 * *When the measurements run:* in a pull request when backend or frontend code
   changes, on `main` always.
-* *Runner minutes:* every run on `main` reports the runner minutes of the run,
-  without a gate (xref:qs-019-carbon-estimate-per-letter[QS-019]).
+* *Runner minutes and SCI:* reported on every run on `main`, without a gate
+  (xref:qs-019-carbon-estimate-per-letter[QS-019]).
 * *Path filter:* the build gets a filter by changed paths.
 
-The measuring tools and the format of the baseline file are decided in a
-separate ADR (issue #113). This ADR decides only how the build uses them.
+Binding owner decisions of 2026-12-03 on PR #121:
 
-Where the owner has not decided yet, we propose:
+* *Accepted regression:* the label `accepted-regression` marks a regression
+  the owner accepted. The owner sets it himself, or an agent sets it after the
+  human owner's explicit approval for this one pull request. There is no
+  autonomous approval and no blanket delegation. The approval names the head
+  commit, the affected metrics and a reason that refers to a quality goal
+  ranked above QG-006, that is QG-001, QG-002 or QG-004
+  (xref:quality-goals[ranking of the quality goals]). A new commit voids it.
+  After the merge, the baseline follows.
+* *Budget overrun on `main`:* the build fails and the previous baseline stays
+  unchanged. Budgets are never raised automatically.
+
+==== Recommended by the architecture review
+
+The owner wants to follow these recommendations in principle. They are not
+individual owner decisions; this ADR proposes them for acceptance.
 
 . *Path filter with a `changes` job and one aggregating gate job (option P4).*
-  A first job `changes` in `build.yml` determines the changed paths with a
-  short shell step (`git diff` against the merge base of the pull request).
-  The jobs `backend`, `frontend` and `resources` run only when their paths
-  changed, through `if:` on the job. A last job `gate` needs all of them, runs
-  with `if: always()`, and fails when one of them failed or was cancelled.
-  Skipped counts as passed. Only `gate` is meant to become a required check.
-  On a push to `main`, `changes` marks everything as changed. A change of
-  `build.yml`, of the Gradle wrapper and build scripts, or of the measurement
-  code and baseline also marks everything as changed. The workflow
-  `architekturdoku.yml` keeps running on every pull request.
-. *Measuring separated from judging.* The job `resources` measures, compares
-  with baseline and budget, and keeps the result as an artifact and in the job
-  summary. It does not fail on a regression. A small job `resource-verdict`
-  reads the result and the label and decides. After the owner sets the label,
-  he re-runs only the failed jobs; the expensive measurement is not repeated.
-. *Label checked by the workflow (option L1).* `resource-verdict` reads the
-  labels of the pull request through the GitHub API at run time, not from the
-  event payload, which is stale on a re-run. It accepts `accepted-regression`
-  only if the latest `labeled` event for it came from a user with the `admin`
-  permission on the repository, today only the owner. It also checks that the
-  pull request description names QG-001, QG-002 or QG-004 as justification.
-  The label lifts both the regression gate and the absolute budget for that
-  pull request.
-. *Baseline renewed by the run on `main`.* The run on `main` writes the
-  measured values into the baseline file and commits it to `main` with the
-  `GITHUB_TOKEN` of that job. A push with the `GITHUB_TOKEN` starts no new
-  workflow run, so there is no loop. Budgets do not follow automatically; a
-  pull request that exceeds a budget with the label raises the budget in the
-  same pull request.
+  A first job `changes` in `build.yml` lists the changed paths with
+  `git diff --name-status` against the merge base of the pull request. Added,
+  deleted and renamed files count with both old and new path. The jobs
+  `backend`, `frontend`, `resources` and `resource-verdict` run only when the
+  filter says they are needed, through `if:` on the job.
+. *The filter fails closed.*
+** On a push to `main`, everything runs.
+** Shared build files run everything: the Gradle wrapper, build scripts,
+   settings and version catalog, the lockfiles, the workflow files under
+   `.github/`, the test data and reference letters, the budgets and the
+   measurement code and configuration.
+** A path that matches no group runs everything. Only paths on an explicit,
+   reviewed list are known to be irrelevant for `build.yml`, each with a
+   reason. Changes of agent adapters and skills are not assumed irrelevant;
+   they enter that list only explicitly, and `architekturdoku.yml` checks them
+   on every pull request.
+** If the filter cannot determine the changes, for example because the merge
+   base is missing, `changes` fails.
+. *The gate job fails closed.* The last job `gate` needs `changes`, `backend`,
+  `frontend`, `resources` and `resource-verdict` and runs with `if: always()`.
+  It passes only if `changes` succeeded and every other job either succeeded
+  or was skipped because the successful filter said it was not needed. A job
+  skipped although the filter said it was needed, a failed or cancelled job,
+  a measurement error, a missing result artifact and a missing expected value
+  make `gate` fail.
+. *Measuring separated from judging.* The job `resources` measures and keeps
+  the result as an artifact and in the job summary. It fails on a technical
+  error of the measurement, never on a regression. The small job
+  `resource-verdict` reads the result, the baseline, the budgets and the
+  approval, and decides. After an approval, only `resource-verdict` and `gate`
+  are re-run; the measurement is not repeated.
+. *Fixed measuring platform.* The resource measurements run on one fixed
+  platform: Java 21, the measuring base of ADR-027 (issue #113), and Node 24,
+  a proposal of the reviewer. The versions of the JDK, Node, the browser and
+  the measuring tools are pinned, so that values stay comparable. The
+  compatibility matrix of ADR-011 (Java 21 and 25, Node 22.22.2, 24 and 26)
+  stays unchanged.
+. *What an approval lifts.* An approval lifts only tolerance and budget
+  violations of the metrics it names, for the head commit it names. It lifts
+  neither technical failures, nor missing values, nor any other gate of
+  ADR-011. A budget violation is lifted only together with a deliberate change
+  of the budget in the same pull request, for the approved head commit and
+  metrics, with the reason. A quality goal named somewhere in the pull request
+  description is not enough.
+. *How `resource-verdict` checks an approval (option L1).* It reads the
+  labels and comments through the GitHub API at run time, not from the event
+  payload, which is stale on a re-run. It accepts an approval only if the
+  label `accepted-regression` is set and a comment of the owner's account
+  records the approval with the current head commit, every metric that
+  violates its tolerance or budget, and the reason with QG-001, QG-002 or
+  QG-004. A comment for another head commit does not count. The `admin`
+  permission of the account that sets the label is checked, but it is no
+  technical proof of a human approval: agents work with the owner's
+  credentials. The human part is secured by the project rule in `AGENTS.md`
+  and by the audit trail in the pull request.
+. *Baseline.* Storage and semantics of the baseline belong to ADR-027
+  (issue #113): the branch `resource-baseline`, written only after a complete,
+  successful and comparable run on `main` within the budgets, never
+  overwritten by an older run, with rules for initialization, new or missing
+  metrics and rebaselining. This ADR decides no second time. It fixes only how
+  the gate behaves:
+** A missing expected value never passes.
+** On `main`, the gate compares with the budgets and fails on an overrun,
+   visibly in the run and its summary; the baseline stays unchanged. The
+   tolerance comparison on `main` is reported, not gated, because the pull
+   request already passed it or was approved. That is how the baseline follows
+   an accepted regression.
+. *Noise.* The historical baseline of `main` stays the primary comparison.
+  The risk that CPU time or TaskDuration vary on shared runners is tracked as
+  R-011 (issue #113). Before the gate fails pull requests, a series of runs
+  shows that the measurements repeat within their tolerances. If noise is
+  shown, an A/B measurement of the merge base on the same runner is an
+  explicitly ruled escalation or a diagnostic, never a silent replacement of
+  the baseline.
+. *Architecture docs.* `architekturdoku.yml` keeps validating and building the
+  documentation on every pull request, because traceability and rules can
+  break through any change. Only `main` is published. A filter for it is
+  decided separately later.
+. *Signal, not yet a barrier.* `main` has neither branch protection nor a
+  ruleset. Until required checks exist, `gate` is a signal and does not
+  technically prevent a merge. Making `gate` and the documentation check
+  required checks is a follow-up.
+
+The measuring tools and the format of the result and baseline files are
+decided in ADR-027 (issue #113). This ADR decides only how the build uses them.
 
 === Context
 
@@ -181,34 +255,40 @@ The danger of a path filter appears once checks are required: a required check
 whose workflow or job never starts stays "expected" and blocks the merge. A job
 skipped through `if:` reports success, but a skipped matrix job reports under
 its unexpanded name, for example `Backend (Java ${{ matrix.java }})`, which does
-not match the required name. A single aggregating job avoids both.
+not match the required name. A single aggregating job avoids both. The
+opposite danger is a filter that is wrong or fails and turns a gate green
+without checking; hence the gate fails closed.
 
 AI agents in this repository act with the owner's GitHub credentials. For
-GitHub, a label set by an agent is a label set by the owner. No technical check
-can tell them apart.
+GitHub, a label or comment written by an agent is written by the owner. No
+technical check can tell them apart.
 
 === Decision Drivers
 
 * Gates take effect: a resource regression cannot reach `main` unnoticed
-  (QG-006).
+  (QG-006), and no error turns a gate green.
 * Skipped jobs never block a merge, today and once required checks are
   enabled.
 * Few runner minutes for pull requests that do not change code.
 * The pull request shows which checks ran and which were skipped.
 * Few third-party actions in the pipeline.
-* Only the owner can lift the gate, and it stays traceable why.
+* Only an explicit approval of the owner lifts the gate, and it stays
+  traceable for which commit, which metrics and why.
 * Simple to maintain in a repository with one owner.
 
 === Considered Options
 
 ==== Path filter
 
+The status quo of ADR-011, no filter, is not an option any more: the owner
+decided on a path filter.
+
 ===== P1: Native `paths` on the workflow trigger
 
 `on.pull_request.paths` starts the workflow only for matching changes. Built
 into GitHub and simple. A skipped workflow leaves its checks "expected"; once
 they are required, the pull request can never be merged. The pull request does
-not show that anything was skipped.
+not show that anything was skipped, and a wrong path list skips silently.
 
 ===== P2: `dorny/paths-filter` with conditional jobs and an aggregating gate job
 
@@ -227,27 +307,29 @@ job shows green although it tested nothing.
 
 ===== P4: Own `changes` job with conditional jobs and an aggregating gate job
 
-As P2, but the changes are computed with `git diff --name-only` against the
+As P2, but the changes are computed with `git diff --name-status` against the
 merge base in a short shell step. No third-party action. The path lists and
 the script must be maintained in the repository.
 
-==== Restricting the label to the owner
+==== Restricting the override to the owner
 
-===== L1: The workflow checks who set the label
+===== L1: The workflow checks label and recorded approval
 
-The verdict job reads the `labeled` events of the pull request through the API
-and accepts the label only from a user with the `admin` permission. Works
-without branch protection and leaves an audit trail in the event history.
+`resource-verdict` accepts the label only together with an approval comment
+of the owner's account for the current head commit and the affected metrics,
+and checks the `admin` permission of the account that set the label. Works
+without branch protection and leaves an audit trail. Cannot tell the owner
+from an agent with the owner's credentials; the project rule covers that.
 
 ===== L2: GitHub permissions only
 
 Only users with at least triage permission can set labels. Today that is only
 the owner. Nothing is checked; a future collaborator with triage permission
-could lift the gate.
+could lift the gate, and the label is not bound to a commit.
 
-===== L3: Baseline file protected by CODEOWNERS
+===== L3: Baseline or budget file protected by CODEOWNERS
 
-A regression is accepted by changing the baseline file in the pull request,
+A regression is accepted by changing a protected file in the pull request,
 which requires the review of the code owner. Needs branch protection with
 required reviews. GitHub does not let the author approve his own pull request,
 and the owner is the author of most pull requests, also those of his agents.
@@ -266,34 +348,32 @@ label, which differs from the owner's decision.
 support and `?` a rating that needs human review or
 a prototype. If a column contains a `?`, its sum is `?` as well.
 
-The status quo of ADR-011 (no filter) is not rated; the owner decided on a
-path filter.
-
 .Path filter
 [.pugh-matrix]
 [cols="2,1,1,1,1", options="header"]
 |===
 | Criterion | P1 | P2 | P3 | P4
 | Skipped jobs never block a merge | -1 | +1 | +1 | +1
+| Fails closed on a wrong or failed filter | -1 | +1 | 0 | +1
 | Few runner minutes | +1 | +1 | 0 | +1
 | Visible which checks ran | -1 | +1 | -1 | +1
 | Few third-party actions | +1 | -1 | +1 | +1
 | Simple to maintain | +1 | 0 | -1 | -1
-s| Sum s| +1 s| +2 s| 0 s| +3
+s| Sum s| 0 s| +3 s| 0 s| +4
 |===
 
-.Restricting the label
+.Restricting the override
 [.pugh-matrix]
 [cols="2,1,1,1,1", options="header"]
 |===
 | Criterion | L1 | L2 | L3 | L4
-| Only the owner can lift the gate | +1 | -1 | +1 | +1
+| Bound to an explicit approval of the owner | +1 | -1 | +1 | +1
+| Bound to the head commit and the metrics | +1 | -1 | 0 | 0
 | Works without branch protection | +1 | +1 | -1 | +1
 | Works when the owner is the author | +1 | +1 | -1 | ?
 | Matches the owner's decision (label) | +1 | +1 | -1 | -1
-| Traceable who lifted it and why | +1 | 0 | +1 | +1
 | Simple to maintain | 0 | +1 | -1 | 0
-s| Sum s| +5 s| +3 s| -2 s| ?
+s| Sum s| +5 s| +2 s| -3 s| ?
 |===
 
 L4 is rated `?` for the author criterion, because it depends on whether the
@@ -304,39 +384,39 @@ environment allows self-review; L4 would still not use the label.
 ==== Positive
 
 * A resource regression fails the pull request like every other gate of
-  ADR-011.
-* Pull requests that change only documentation, skills or adapters run no
-  backend, frontend or measurement jobs; this saves runner minutes, the
-  quantity QS-019 reports.
+  ADR-011, once required checks make the signal binding.
+* Pull requests that change only documentation run no backend, frontend or
+  measurement jobs; this saves runner minutes, the quantity QS-019 reports.
+* No filter or measurement error can turn the gate green.
 * Branch protection can later require the single check `gate` without being
   blocked by skipped jobs.
-* Setting the label and re-running the verdict job does not repeat the
-  measurement.
+* An approval is bound to one commit and named metrics; re-running the
+  verdict does not repeat the measurement.
 
 ==== Negative
 
-* A wrong path list lets a code change pass without the gates of ADR-011 and
-  this ADR. Mitigated by running everything on `main` and whenever `build.yml`
-  or a build file changes; a failure then shows up on `main`, after the merge.
-* Regressions within the tolerance add up, because the baseline follows every
-  run on `main`. Only the absolute budgets bound that drift; until issue #119
-  there is no bound.
-* CPU time and TaskDuration measured on shared runners vary. A run can fail
-  without a real regression.
-* The check of the label cannot tell the owner from an agent working with the
-  owner's credentials. It needs a rule for agents in addition.
-* The run on `main` needs write permission to commit the baseline. Branch
-  protection that forbids direct pushes to `main` would need an exception for
-  it.
+* A path list that marks a relevant path as irrelevant lets a change pass
+  without the gates. Mitigated by the explicit, reviewed list of irrelevant
+  paths, by running everything for unknown paths and by running everything on
+  `main`; a failure then shows up on `main`, after the merge.
+* Regressions within the tolerance add up, because the baseline follows `main`.
+  Only the absolute budgets bound that drift; until issue #119 there is no
+  bound.
+* CPU time and TaskDuration measured on shared runners vary (R-011, issue
+  #113). The gate becomes binding only after the measurements prove repeatable.
+* The check of the approval cannot tell the owner from an agent working with
+  the owner's credentials. It relies on the project rule in `AGENTS.md`.
+* Until required checks exist, a red `gate` does not prevent a merge.
 
 ==== Neutral or Follow-Up
 
 * Implement the jobs in `build.yml` with the measurement issues #115, #116 and
-  #117, and update the header comment of `build.yml`, which still rejects a
-  path filter.
+  #117, including the reviewed list of irrelevant paths, and update the header
+  comment of `build.yml`, which still rejects a path filter.
 * Create the label `accepted-regression` in the repository.
-* Decide whether to enable branch protection with `gate` and the architecture
-  docs as required checks.
+* Enable branch protection or a ruleset with `gate` and the documentation
+  check of `architekturdoku.yml` as required checks.
+* Decide later whether `architekturdoku.yml` gets a path filter.
 
 === Impact
 
@@ -356,36 +436,25 @@ include::generated/adr-029-resource-gate-and-path-filter-in-the-build-traceabili
 
 === Assumptions
 
-* The measurements of issue #113 produce one comparable value per load and
-  metric, and their results fit into a baseline file in the repository.
-* One fixed platform version is measured, so that the baseline stays
-  comparable, for example Java 25 and Node 24.
+* The measurements of ADR-027 (issue #113) produce one comparable value per
+  load and metric and report a missing value as missing, never as 0.
 * The owner remains the only user with the `admin` permission.
 
 === Open Questions
 
-* Path filter: do you agree with P4, or do you prefer P2 (`dorny/paths-filter`)
-  for less own code?
-* Should `architekturdoku.yml` get a path filter as well, or keep running on
-  every pull request as the project rules say today?
-* Should the label stay valid when commits are pushed after it was set, or
-  should it apply only to the commit it was set on?
-* Does the label lift the absolute budget as well (proposed), and must the
-  pull request then raise the budget in the same change?
-* Should the baseline file be committed by the run on `main` (proposed), or be
-  kept as an artifact of the last run on `main`?
-* Which platform versions are measured: one fixed combination, or every
-  version of the matrix?
-* Should the project rules say that agents never set `accepted-regression`?
-* If CPU time or TaskDuration turn out to be flaky on shared runners: measure
-  the merge base in the same job instead of comparing with the stored
-  baseline? That would deviate from the decided baseline of `main`.
-* Should a run on `main` that exceeds a budget fail, or only report?
-* Should the flaky measurement on shared runners be tracked as a risk?
+* Form of the approval record: a pull request comment with head commit,
+  metrics and reason is proposed. Would the owner rather use a pull request
+  review?
+* How many runs and which spread prove the measurements repeatable before the
+  gate fails pull requests? Belongs to R-011 (issue #113).
+* When are branch protection or a ruleset enabled, and with which required
+  checks?
+* The list of paths that are irrelevant for `build.yml` is reviewed with its
+  implementation (issues #115 to #117).
 
 === Review Notes
 
-Before acceptance, the owner confirms the recorded decisions from epic #110,
-chooses the options for the path filter and the label, and answers the open
-questions. After acceptance, ADR-011 can get a review note that points to this
-ADR; its accepted text is not rewritten.
+Before acceptance, the owner confirms the recommendations of the architecture
+review and the proposals of this draft, and answers the open questions. After
+acceptance, ADR-011 can get a review note that points to this ADR; its
+accepted text is not rewritten.
