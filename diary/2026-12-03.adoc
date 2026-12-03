@@ -28,6 +28,10 @@ Issues #6, #60, #91, #98 und #100.
   `HostDocumentStore` in `adapter-host`; der Starter verdrahtet ihn bei einer
   Bean `DocumentStorage`; Beispiel-Ablage im Host-Vertragstest; neue
   Feature-Datei `document-storage.feature`.
+* **README mit Stand und Roadmap** (PR #102, nach dem Clock-out): Tabelle der
+  Epics #3 bis #11 mit Zustand und eine Roadmap nach Abhängigkeiten
+  (#100, #6, #92/#93, #7, #10, #8/#9, #11). Der Owner hatte die README vorab
+  gesehen; der PR wurde direkt per Rebase integriert.
 * **Review von PR #101:** Der geliehene Stream erbte `skip`, das über `read`
   läuft und übersprungene Bytes als gelesen zählte. Positives Überspringen
   wirft jetzt eine `IOException`. Die Javadoc sagt, dass ein gescheitertes
@@ -61,6 +65,9 @@ Issues #6, #60, #91, #98 und #100.
 == Offen
 
 * Nächster Schritt im Thema: #100, dann #6.
+* `src/docs/doc-004-roadmap.adoc` ist veraltet: Sie beschreibt noch
+  „Phase 0: Architecture (this increment)“ und kündigt die Epics erst an. An den
+  Stand und die Roadmap der README (PR #102) angleichen, als eigener PR.
 * QS-014 und der Nachtrag in QS-012: Werte im ersten Referenzlauf prüfen.
 * Prototyp (#3): axesCheck-Warnungen, NVDA-Kriterien der Vorschau und Annahme
   von ADR-003, ADR-005 und ADR-014 durch den Owner.
