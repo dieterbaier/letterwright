@@ -2,7 +2,7 @@
 id: DOC-08000-crosscutting-concepts
 type: Document
 title: 'Crosscutting Concepts'
-status: draft
+status: accepted
 owner: 'Architecture'
 created: '2026-11-14'
 reviewed: true
