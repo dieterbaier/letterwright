@@ -4,7 +4,9 @@ Thema `domaene-und-host`, Issue #60. Rekonstruiert aus `git log 783f2f5..9b16890
 auf `main`, den PRs #99 und #101 mit ihren Reviews und Kommentaren und den
 Issues #6, #60, #91, #98 und #100. Die zweite Sitzung des Tages aus
 `git log 4f21b21..3f17e89`, den PRs #104 bis #106, #108 und #109 und den
-Issues #103 und #107.
+Issues #103 und #107. Die dritte Sitzung (Thema `nachhaltigkeit`) aus
+`git log 56eaba3..ff15160`, den PRs #120 bis #123 mit ihren Kommentaren und den
+Issues #110 bis #119.
 
 == Was geschah
 
@@ -51,6 +53,26 @@ Issues #103 und #107.
   Owner per PR-Kommentar, den gemessenen p95 vom vorgegebenen Limit zu
   trennen; übernommen. Glossar und QS-012 sind danach `accepted` und
   `reviewed: true` (PR #109).
+* **Dritte Sitzung: Nachhaltigkeit als Qualitätsziel** (Epic #110). Der Owner
+  wollte als Green-IT-Berater den Ressourcenverbrauch unter den
+  Top-Qualitätszielen und automatisch geprüft. Ausgearbeitet in einem
+  Frage-Antwort-Durchgang, dann geschnitten in #111 bis #119.
+* **QG-006 und QS-015 bis QS-019** (#111, PR #120): Rangfolge der Ziele,
+  QG-005 aufgeteilt in die Randbedingung RB-13 (Unveränderlichkeit) und ein
+  nachrangiges Ziel (Zuordnung zur Vorlagenversion). Zwei Review-Runden.
+* **ADR-027, ADR-028, ADR-029 parallel** (#112 bis #114, PRs #121 bis #123):
+  je ein Agent in einem eigenen Worktree. Drei Review-Runden mit Convergence
+  Checks und verbindlichen Owner-Entscheidungen im PR. Zwischen den Runden
+  legte die Sitzung gemeinsame Texte fest (Baseline-Absätze der Szenarien,
+  Protokoll aus `baseline-publish`, Gate- und Berichtsgrößen, drei Fälle im
+  PR), damit die ADRs sich nicht widersprechen. Neue Risiken R-011 (Messrauschen)
+  und R-012 (Bereinigung löscht Benötigtes).
+* **Nacharbeit direkt auf `main`** auf Wunsch des Owners: echte Verweise
+  zwischen den drei ADRs, Hinweis in ADR-018 und im Zustandsdiagramm von
+  Kapitel 8 auf die Bereinigung, beobachteter Spitzen-Heap in QS-014,
+  Abschnitt „Quality goals“ in der README. Danach Annahme von ADR-027 bis
+  ADR-029, QS-015 bis QS-019, R-011 und R-012; #119 nimmt nur noch die
+  Budgets ab.
 
 == Entscheidungen des Owners
 
@@ -68,6 +90,22 @@ Issues #103 und #107.
   Zustandsdiagrammen.
 * QS-012: 50 Messrunden, und die Zielwerte (Vorschau 2 s, Speichern 3 s, 10
   gleichzeitige Erzeugungen) sind bestätigt.
+* Rangfolge der Top-Ziele: Barrierefreiheit, Wiedergabetreue,
+  Integrierbarkeit, Nachhaltigkeit, Pflege durch Fachanwender. Die
+  Zuordnung zur Vorlagenversion ist nachrangig, die Unveränderlichkeit
+  Randbedingung.
+* Gemessen werden Proxies mit Gate (allokierte Bytes +3 %, Spitzen-Heap
+  +10 %, CPU-Zeit +15 %, Bundle +5 %, Browser-CPU +20 %); die SCI pro
+  Brief-Lebenszyklus wird nur berichtet, mit bestätigtem Referenzmodell
+  (Server 4 Jahre, CPU 50 %, 6 Jahre Ablage, SSD, 2 Kopien, PUE 1,4, Laptop
+  in E und M). CPU hat Vorrang vor Speicher.
+* Auf `main` schlägt eine Budgetüberschreitung fehl, die Baseline bleibt.
+  Agenten setzen `accepted-regression` nur nach Einzelfreigabe des Owners
+  (Regel in `AGENTS.md`).
+* Physische DB-Größe nur berichten; Budget erst nach belastbaren Messungen.
+* Unreferenzierte Vorlagenversionen werden nach 90 Tagen bereinigt; Schutz
+  für Schreiben, Snapshots, die aktive und die neueste freigegebene Version
+  und deren Vorgänger.
 
 == Gelernt
 
@@ -85,6 +123,17 @@ Issues #103 und #107.
   zweitlangsamste Wert.
 * **„Reviewed“ heißt nicht „keine Änderungen“.** Vor dem Merge die Kommentare
   am PR lesen; dort stand eine Bitte, die im Chat nicht vorkam.
+* **Parallele Agenten brauchen vorab verteilte Zuständigkeiten.** Jeder PR
+  bekam eigene Dateien und eigene Artefakt-IDs; gemeinsame Absätze bekamen
+  einen vorgegebenen Wortlaut. So gab es beim Merge keine Konflikte, aber
+  einen Widerspruch (Baseline auf `main` oder eigenem Branch), den erst der
+  Querabgleich der PRs fand.
+* **Commits der Pipeline auf `main` brechen den Fast-Forward von
+  `session-diary`.** Deshalb liegt die Baseline auf einem eigenen Branch.
+* **Ein Gate ohne Branch Protection ist nur ein Signal.** Required Checks
+  fehlen auf `main` noch.
+* **Worktrees mit Submodul** lassen sich nur mit `git worktree remove --force`
+  entfernen.
 
 == Offen
 
@@ -96,6 +145,10 @@ Issues #103 und #107.
   die Werte halten, zeigt die Messung in #10.
 * Prototyp (#3): axesCheck-Warnungen, NVDA-Kriterien der Vorschau und Annahme
   von ADR-003, ADR-005 und ADR-014 durch den Owner.
+* Thema `nachhaltigkeit`: Umsetzung #115 bis #118, dann #119; #115 wartet auf
+  #7, #117 auf #6.
+* Pushen über SSH scheiterte in der dritten Sitzung durchgehend am SSH-Agenten
+  (Signieren verweigert); gepusht wurde über HTTPS mit `gh`.
 
 == Gelesen
 
@@ -117,3 +170,14 @@ Issues #103 und #107.
   Issues #91 (Form), #103, #107; PRs #102 (Form), #104 bis #106, #108 mit dem
   Review-Kommentar des Owners, #109; Branch-Abgleich beim Clock-out
   (`SWEEP: CLEAR`, `session-diary` 7 hinter `main`, nichts voraus).
+* Dritte Sitzung: Toolkit-Skills `slice-issues`, `quality-scenario`,
+  `implement-issue-workflow`, `commit-message`, `clock-out`, `clock-in`
+  (Sweep, Journal, Vorlage), `references/issue-labels.md`,
+  `references/quality-scenario-guide.md`; Qualitätsziele, Kapitel 2, 4, 8,
+  10 und 12, QS-008, QS-011, QS-012, QS-014, ADR-011, ADR-018, ADR-026,
+  ADR-027 bis ADR-029, QS-015 bis QS-019, R-010 bis R-012,
+  `metamodel/artifact.schema.yaml`, README; Issues #1, #10, #110 bis #119;
+  PRs #120 bis #123 mit allen Kommentaren und Checks; Workflow-Läufe auf `main`
+  für `9ddac97`; Branch-Abgleich beim Clock-out über die GitHub-API
+  (`SWEEP: CLEAR`, `session-diary` 24 hinter `main`, nichts voraus), weil
+  `git fetch` über SSH scheiterte; die Berichte der drei Agenten.

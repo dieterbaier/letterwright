@@ -1,0 +1,52 @@
+= Nachhaltigkeit: Ressourcenverbrauch messen und prüfen
+
+Letterwright soll pro Brief möglichst wenig Arbeitsspeicher, CPU-Zeit und
+übertragene Daten kosten, und die Pipeline prüft das automatisch wie jedes
+andere Qualitätsziel (Epic #110, Qualitätsziel QG-006).
+
+*Status:* aktiv seit 2026-12-03. Das Qualitätsziel, die Szenarien QS-015 bis
+QS-019, ADR-027 bis ADR-029 und die Risiken R-011 und R-012 sind angenommen.
+Gemessen wird noch nichts; die Umsetzung beginnt mit #115 bis #118.
+
+== The plan
+
+Erst die Entscheidungen, dann die Messungen, dann die Budgets. Budgets ohne
+Messwerte wären geraten, und ein Gate ohne Nachweis der Wiederholbarkeit
+würde auf geteilten Runnern zufällig rot (R-011).
+
+[options="checklist"]
+* [x] Qualitätsziel QG-006 mit Rangfolge, QS-015 bis QS-019 (PR #120): #111
+* [x] ADR-028: Bereinigung und Deduplizierung von Vorlagenversionen (PR #122): #112
+* [x] ADR-027: Messwerkzeuge, SCI, Baseline auf `resource-baseline` (PR #123): #113
+* [x] ADR-029: Ressourcen-Gate, Pfadfilter, Label `accepted-regression` (PR #121): #114
+* [ ] Messung im Backend mit Gate (QS-015) — #115, wartet auf die Rendering-Pipeline #7
+* [ ] Messung im Browser und übertragene Bytes (QS-016, QS-017) — #116
+* [ ] Bereinigung und Wachstum von DB und Versionen (QS-018) — #117, wartet auf die Persistenz #6
+* [ ] SCI-Bericht pro Brief-Lebenszyklus (QS-019) — #118, wartet auf #115 und #116
+* [ ] Budgets aus dem ersten Referenzlauf, Wiederholbarkeit, Required Checks — #119, wartet auf alle Messungen
+
+#116 kann vor #115 kommen, weil die Vorschau im Browser nicht an der
+Rendering-Pipeline hängt. #117 braucht das Schema aus #6 mit Fremdschlüsseln
+und Höchststand der Versionsnummern.
+
+== Where we are
+
+Alles ist entschieden und dokumentiert, nichts ist gebaut. Die Präzisierungen
+aus den letzten Convergence Checks für die Umsetzung stehen als Kommentar am
+Epic #110: Voraussetzungen für `baseline-publish`, erwartete Messwerte nach
+Ereignis und Phase, Definition der Runner-Minuten. ADR-018 behält die
+lückenlose Nummerierung, bis ADR-028 umgesetzt ist (#6, #117).
+
+== Open in this topic
+
+* Startwert 10 ms für das Sampling des Heaps — in #115 und #116 bestätigen.
+* Briefe pro Sitzung, Werte für Laptop und Server, Quellen der Koeffizienten — #118.
+* Kriterium für die Wiederholbarkeit — #119.
+
+== Checks
+
+[source,sh]
+----
+./build.sh validate && ./build.sh generate && ./build.sh build
+gh issue view 110
+----
