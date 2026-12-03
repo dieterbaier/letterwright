@@ -52,8 +52,8 @@ No volume estimates are available; the values are assumptions for a smooth workf
 === Assumptions
 
 * Values and load are assumptions and must be confirmed with the owner.
-* The number of rounds follows QS-014 and is an assumption until the owner
-  confirms it.
+* The number of rounds follows QS-014; the owner confirmed it in the review
+  of PR #108 (2026-12-03).
 * Addendum 2026-12-02 (review of PR #97): the confirmed storage in the
   document store, also in the host's DMS, is part of the time until the
   download link. With the reference DMS of
