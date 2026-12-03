@@ -6,7 +6,7 @@ status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
 reviewed: false
-summary: 'Superseded and withdrawn versions of letterheads and letter templates that nothing refers to are removed 90 days after they became eligible; versions a saved letter refers to and the active published version are always kept. Images are stored once per content hash and shared between versions. Which references besides saved letters keep a version and whether the period suffices to return to the previous version are open for the owner.'
+summary: 'A superseded or withdrawn version of a letterhead or letter template is removed once its 90 days since eligibility have passed and no protection applies: no saved letter (including logically deleted ones) and no stored snapshot refers to it, and it is neither the active published version, the newest released version nor its direct predecessor. Foreign keys guard every reference, so under concurrency a version is rather kept than removed. Version numbers never get reused. Images are stored once per content hash and shared between versions.'
 derived_from:
 - type: external
   description: 'Issue #112: change ADR-007 so that unreferenced template versions may be cleaned up and unchanged building blocks are not copied per version'
@@ -17,6 +17,9 @@ derived_from:
 - type: external
   description: 'Epic #110: sustainability QG-006 ranks above the subordinate goal QG-005'
   uri: https://github.com/dieterbaier/letterwright/issues/110
+- type: external
+  description: 'Architecture review of PR #122 on 2026-12-03: the owner follows the recommendations R2, P2 and D2; findings on QS-018, referential integrity, version numbers and operation'
+  uri: https://github.com/dieterbaier/letterwright/pull/122
 tags:
 - decision
 - versioning
@@ -26,27 +29,42 @@ relations:
 - type: refines
   target: ADR-007-versionierung-und-unveraenderlichkeit
   status: proposed
-  rationale: 'ADR-007 keeps every version. This ADR specifies which superseded and withdrawn versions may be removed and how versions share unchanged content; stored letters and their PDFs stay untouched.'
+  rationale: 'ADR-007 keeps every version. This ADR specifies which superseded and withdrawn versions may be removed and how versions share unchanged images; stored letters and their PDFs stay untouched.'
   reviewed: false
 - type: refines
   target: ADR-022-eine-veroeffentlichte-version-je-vorlage
   status: proposed
-  rationale: 'ADR-022 keeps superseded and withdrawn versions unchanged. They stay unchanged, but after the retention period they may be removed if nothing refers to them.'
+  rationale: 'ADR-022 keeps superseded and withdrawn versions unchanged. They stay unchanged, but once no protection applies they may be removed.'
+  reviewed: false
+- type: refines
+  target: ADR-018-ddd-rollen-und-selbstvalidierung-im-fachmodell
+  status: proposed
+  rationale: 'ADR-018 lets the aggregate secure version numbers from 1 without gaps. This ADR replaces that invariant explicitly: numbers are unique and strictly ascending up to a high-water mark per template and never reused; gaps arise only from the cleanup.'
   reviewed: false
 - type: depends_on
   target: ADR-006-datenbankagnostische-persistenz
   status: proposed
-  rationale: 'The shared image table, the reference check and the conditional removal are implemented in the JDBC adapter on all supported databases.'
+  rationale: 'Foreign keys, the shared image table and the conditional removal are defined in the portable Liquibase changelog and work on PostgreSQL and MariaDB/MySQL.'
+  reviewed: false
+- type: depends_on
+  target: ADR-021-hoechstens-ein-schreiben-je-snapshot
+  status: proposed
+  rationale: 'Open and consumed snapshots protect their versions as long as they are stored; the conditional removal follows the conditional delete of ADR-021.'
   reviewed: false
 - type: addresses
   target: QS-018-growth-of-database-and-template-versions
   status: proposed
-  rationale: 'Sets the rules for stimulus (c) and the storage form and bound for stimulus (a).'
+  rationale: 'Sets the protection rules for stimulus (c) and the storage form and bound for stimulus (a).'
   reviewed: false
 - type: affects
   target: QS-008-unveraenderliche-schreiben
   status: proposed
-  rationale: 'The cleanup never touches a saved letter, its PDF or a version it refers to, so the metadata of every saved letter still name existing template versions.'
+  rationale: 'The cleanup never touches a saved letter, its PDF or a version it refers to; foreign keys make a removal of such a version fail rather than succeed.'
+  reviewed: false
+- type: introduces_risk
+  target: R-012-cleanup-removes-template-data-still-needed
+  status: proposed
+  rationale: 'Removing versions and shared images can, through a defect or a race, remove data that a letter, a snapshot or another version still needs.'
   reviewed: false
 - type: affects
   target: R-006-unterschiede-der-datenbanken-bei-blobs
@@ -63,52 +81,153 @@ metadata_version: '1.0'
 Proposed.
 
 Drafted with AI assistance for issue #112 (epic #110). It records the owner's
-decisions from the review of PR #120 on 2026-12-03. The rules marked as open
-below are options with a recommendation, not decisions; the owner decides them
-in the review of this ADR.
+decisions from the review of PR #120 and his direction from the review of
+PR #122 on 2026-12-03: follow the recommendations R2, P2 and D2, keep the
+newest released version even when withdrawn, count logically deleted letters
+until their physical deletion, let stored snapshots protect their versions,
+no host veto, 90 days from superseded or withdrawn, removal only once no
+protection applies. The rules on integrity, numbering and operation were added
+in response to the review findings of PR #122; they are recommendations of the
+review, not yet owner decisions. The ADR counts as accepted only after the
+owner's acceptance.
 
 === Decision
 
 We propose to change
-xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007] as follows:
+xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007] as follows.
 
-* **What is always kept (owner, review of PR #120).** A version of a letterhead
-  or letter template that a saved letter refers to is never removed. The active
-  published version is never removed, even when no saved letter refers to it.
-  Tests prove both (xref:qs-018-growth-of-database-and-template-versions[QS-018]
-  (c)). Saved letters and their PDFs are never touched
-  (xref:qs-008-unveraenderliche-schreiben[QS-008]).
-* **Which versions are eligible.** Only superseded and withdrawn versions
-  (xref:adr-022-eine-veroeffentlichte-version-je-vorlage[ADR-022]). A draft is
-  never eligible. The newest released version of a template is never removed
-  either: if it is published, it is the active version; if it is withdrawn, it
-  shows why the template has no published version and keeps the numbering, so
-  that a number is never reused.
-* **Retention period (owner, review of PR #120).** An eligible version without a
-  reference is removed **90 days** after the moment it became eligible, that is
-  after it was superseded or withdrawn. The version therefore records that
-  moment.
-* **Which references keep a version (open, question 1).** We recommend option
-  R2: a version is kept as long as a saved letter, visible or logically deleted,
-  or a stored snapshot, open or consumed
-  (xref:adr-021-hoechstens-ein-schreiben-je-snapshot[ADR-021]), refers to it.
-* **Returning to the previous version (open, question 2).** We recommend option
-  P2: the direct predecessor of the newest released version is kept regardless
-  of the period, so that a template manager can always take its content into a
-  new draft.
-* **Removal is conditional.** A periodic job of the library, for example daily,
-  finds eligible versions whose period has expired. The persistence removes a
-  version only if, at the moment of removal and in the same step, still nothing
-  refers to it; a check beforehand is not enough, as with the conditional
-  delete in ADR-021.
-* **Deduplication (open, question 3).** We recommend option D2: images of a
-  version, such as the logo, are stored once per SHA-256 hash of their bytes in
-  a table of their own and are shared between versions. The HTML content and
-  the sample data stay part of each version. An image is removed together with
-  the last version that uses it, in the same step.
-* **Bound for QS-018 (a).** With D2, a new version grows the database by at most
-  its HTML content and sample data, the images that are not yet stored, and the
-  metadata of the version.
+==== What protects a version
+
+A version of a letterhead or letter template is **protected** as long as at
+least one of these conditions holds:
+
+. a saved letter refers to it, visible or logically deleted, until the letter
+  is physically deleted (owner, PR #120 and PR #122);
+. a stored snapshot refers to it, open or consumed, until the snapshot is
+  deleted (xref:adr-021-hoechstens-ein-schreiben-je-snapshot[ADR-021]; owner
+  direction, PR #122);
+. it is the active published version (owner, PR #120);
+. it is the newest released version of its template, even if it is withdrawn
+  (owner direction, PR #122);
+. it is the direct predecessor of the newest released version (option P2,
+  owner direction, PR #122);
+. it is a draft;
+. less than **90 days** have passed since it was superseded or withdrawn
+  (owner, PR #120).
+
+*Released* means published, superseded or withdrawn
+(xref:adr-022-eine-veroeffentlichte-version-je-vorlage[ADR-022]). The *direct
+predecessor* is the released version with the highest number below the newest
+released version; it is not simply that number minus one, and never a draft.
+A version is removed only when **no** protection holds. The host has no veto
+and gets no further SPI operation.
+
+Saved letters and their PDFs are never touched by the cleanup. A PDF is never
+rendered again (ADR-007), so a letter does not depend on the content of its
+versions; the versions stay so that the letter can be assigned to them.
+
+==== Referential integrity
+
+The persistence (#6) secures every reference with a foreign key, in the
+portable Liquibase changelog
+(xref:adr-006-datenbankagnostische-persistenz[ADR-006]), without cascading
+deletes:
+
+* letter → letterhead version and letter → letter template version;
+* snapshot → letterhead version and snapshot → letter template version;
+* version → template, for both template types;
+* version–image link → version and version–image link → image.
+
+The protection conditions that are not references (active, newest released,
+direct predecessor, draft, period) are checked by the conditional removal
+itself. The foreign keys are the guarantee for the references, including rows
+that a concurrent transaction has not yet committed. If a foreign key rejects
+a removal, the cleanup rolls back the removal of this version and tries again
+in a later run. **Under concurrency, not removing wins.**
+
+A letter can only be created from a snapshot, and a snapshot only with the
+active published version (ADR-007, ADR-021). So the version of every new
+letter is protected by its snapshot before the letter exists.
+
+==== Removal of a version and its images
+
+The cleanup removes each version in its own short transaction:
+
+. Remove the version only if it is still eligible and no protection holds,
+  evaluated in the same statement (conditional delete).
+. Remove its version–image links in the same transaction.
+. Remove each of these images only if no link to it remains, again in the
+  same statement.
+
+If any step fails, the whole transaction is rolled back and nothing is
+removed. A concurrent publication that reuses an image inserts its link under
+the foreign key: either the link holds the image and the image's removal
+fails, or the image is already gone and the publication stores it again. A
+link to a missing image is impossible.
+
+==== Version numbers
+
+* Each template keeps a **high-water mark**: the highest number it has ever
+  assigned. A new draft gets the high-water mark plus one, and the mark is
+  raised in the same step. The conditional replacement of the template
+  (`TemplateRepository.replace`, ADR-022) makes this atomic: of two concurrent
+  drafts or publications only one is stored, the other is told to reload.
+* Numbers are unique, strictly ascending and **never reused**, also after gaps
+  from the cleanup.
+* This **replaces** the invariant of
+  xref:adr-018-ddd-rollen-und-selbstvalidierung-im-fachmodell[ADR-018] that the
+  numbers run from 1 without gaps. The other invariants stay: at least one
+  version, at most one draft and it is the newest, at most one published
+  version and it is the newest released one, a superseded version has a newer
+  released one. Because the newest released version and a draft are never
+  removed, these invariants keep holding after a cleanup.
+* Each released version records the moment it was superseded or withdrawn.
+
+==== Operation of the cleanup
+
+* A periodic job of the library, for example daily, scheduled by the starter.
+  No new host SPI and no required configuration.
+* **Idempotent:** a run that finds nothing removes nothing; removing a version
+  that is already gone affects no row and is not an error.
+* **Safe with several host instances**, without a lock table or leader
+  election: concurrent runs may pick the same version, the conditional delete
+  removes it at most once, and the other run finds no row.
+* A failure aborts only the current version; the next run retries. With a
+  period of 90 days, clock differences between instances do not matter.
+
+==== Deduplication (option D2, owner direction, PR #122)
+
+* Images of a version, such as the logo, are stored once per SHA-256 hash of
+  their bytes and shared between versions through version–image links.
+* The HTML content and the sample data stay part of each version; unchanged
+  text is stored again, because it is a few KB.
+* **Bound for QS-018 (a):** the logical payload that a new version adds is at
+  most its HTML content, its sample data, the bytes of the images not yet
+  stored, and its metadata and image links. Pages, indexes and LOB overhead of
+  the database are physical overhead outside this bound; they are measured as
+  table size against the baseline.
+
+==== Tests (#6, #117)
+
+Against PostgreSQL and MariaDB/MySQL:
+
+* each protection condition on its own keeps a version: letter, logically
+  deleted letter, open snapshot, consumed snapshot, active published version,
+  newest released version that is withdrawn, direct predecessor, draft, period
+  not yet expired;
+* a version without any protection is removed after the period, together with
+  the images that only it used;
+* an identical image used by several versions is stored once and stays until
+  the last of these versions is removed;
+* concurrency: removal against creating a snapshot or letter for the version,
+  removal of an image against a publication that reuses it, two cleanup runs
+  at the same time;
+* a rollback in the middle of a removal leaves version, links and images
+  complete;
+* numbers are not reused after a removal, and two concurrent drafts do not
+  get the same number;
+* after a cleanup, every saved letter still names existing versions and its
+  PDF is delivered byte-identical (QS-008).
 
 === Context
 
@@ -122,9 +241,9 @@ The owner ranked sustainability (QG-006) above the subordinate goal
 traceability to template versions (QG-005) on 2026-12-03 (epic #110). The
 immutability of saved letters is constraint RB-13 (QS-008) and is not traded.
 In the review of PR #120 the owner decided what is always kept and called a
-retention period of 90 days from eligibility plausible. QS-018 names two open
-questions that this ADR prepares: which references besides saved letters keep a
-version, and whether the period is long enough to return to the previous
+retention period of 90 days from eligibility plausible. QS-018 named two open
+questions that this ADR answers: which references besides saved letters keep
+a version, and whether the period is long enough to return to the previous
 version.
 
 Today's code (issue #6 has not yet built the JDBC schema):
@@ -134,8 +253,7 @@ Today's code (issue #6 has not yet built the JDBC schema):
   How images are embedded is not yet fixed.
 * `Letter` and `Snapshot` refer to the letterhead version and the letter
   template version by `VersionReference` (template and number).
-* `VersionSequence` requires version numbers from 1 without gaps; removing a
-  version requires changing this invariant.
+* `VersionSequence` requires version numbers from 1 without gaps (ADR-018).
 * A snapshot lives at most 30 minutes and is then deleted (ADR-007), whether
   open or consumed.
 
@@ -160,10 +278,10 @@ version that was published when the preview was created, it cannot refer to a
 version whose 90 days have expired. This holds only as long as the period is
 much longer than the lifetime of a snapshot.
 
-R2: Saved letters and stored snapshots:: Like R1, plus every stored snapshot,
-open or consumed. The conditional removal checks both tables. Safe even if the
-period or the snapshot lifetime changes; snapshots are short-lived, so they
-hardly delay the cleanup.
+R2: Saved letters and stored snapshots (chosen by the owner's direction):: Like
+R1, plus every stored snapshot, open or consumed. Safe even if the period or
+the snapshot lifetime changes; snapshots are short-lived, so they hardly delay
+the cleanup.
 
 R3: Like R2, plus a veto of the host:: The host may keep a version through a new
 SPI operation, for example because it stores the version of the letter template
@@ -176,7 +294,7 @@ P1: 90 days, no exception:: Simple. After 90 days without a letter, the
 previous version is gone; whether template managers notice a problem in time is
 unknown.
 
-P2: 90 days, and the direct predecessor of the newest released version is always kept::
+P2: 90 days, and the direct predecessor of the newest released version is always kept (chosen by the owner's direction)::
 One version more per template. Returning to the previous state is always
 possible, however long ago the change was. With D2 the predecessor costs little
 more than its HTML content.
@@ -191,16 +309,17 @@ D1: No deduplication:: Each version stores content, sample data and images in
 full. Only the cleanup limits the growth. Simplest, but every new version
 copies the images.
 
-D2: Images stored once per content hash (recommended):: Images go into a table
-keyed by their SHA-256 hash; the HTML of a version refers to them by hash.
-Content and sample data stay per version. Removes the largest share of the
-copies with little effort; unchanged text blocks are still stored again.
+D2: Images stored once per content hash (chosen by the owner's direction):: Images
+go into a table keyed by their SHA-256 hash; the HTML of a version refers to
+them by hash. Content and sample data stay per version. Removes the largest
+share of the copies with little effort; unchanged text blocks are still stored
+again.
 
 D3: Every building block stored once per content hash:: The persistence splits a
 version into the building blocks of the editor (ADR-003), stores each block once
-per hash, and assembles the HTML when loading. Meets the wording of QS-018 (a)
-literally, but couples the schema to the block structure of the editor and
-costs an assembly on every load.
+per hash, and assembles the HTML when loading. Avoids copying text blocks too,
+but couples the schema to the block structure of the editor and costs an
+assembly on every load.
 
 D4: Deltas against the predecessor:: Each version stores the difference to the
 previous one. Smallest growth, but loading a version replays a chain, and
@@ -250,52 +369,51 @@ s| Sum s| ? s| +2 s| ?
 s| Sum s| +2 s| +2 s| -1 s| 0
 |===
 
-=== Rationale for the Recommendations
+=== Rationale
 
 * *R2 over R1:* both sum to +2. R1 relies on the period being much longer than
-  the lifetime of a snapshot; R2 makes the rule hold by itself at the cost of
-  one more table in the check. A version that a snapshot still refers to must
-  never be missing when the letter is saved.
+  the lifetime of a snapshot; R2 makes the rule hold by itself, and the foreign
+  key from the snapshot enforces it. A version that a snapshot still refers to
+  must never be missing when the letter is saved.
 * *P2:* the only option that answers question 2 without an estimate of how
   long template managers need to notice a problem. The cost is one version per
   template, which D2 keeps small.
-* *D2 over D1:* both sum to +2. The criteria of growth belong to QG-006, which
+* *D2 over D1:* both sum to +2. The growth criteria belong to QG-006, which
   this decision is about; effort is not a ranked goal. Images make up most of
-  the bytes of a version, so D2 removes most of the copies. D3 would meet the
-  wording of QS-018 (a) for text blocks too; we propose to accept the bound
-  above instead, because a text block is a few KB.
+  the bytes of a version, so D2 removes most of the copies. D3 would avoid
+  copying text blocks too; QS-018 (a) follows D2 instead, because a text block
+  is a few KB.
 
 === Consequences
 
 ==== Positive
 
 * The database no longer grows with every version without limit; superseded
-  versions without letters disappear after 90 days.
+  versions without protection disappear after 90 days.
 * A new version no longer copies its images.
-* Saved letters keep every version they refer to; QS-008 is unaffected.
+* Saved letters keep every version they refer to; QS-008 is unaffected, and a
+  removal of a referenced version fails at the database.
 
 ==== Negative
 
-* The version records the moment it was superseded or withdrawn; the schema of
-  #6 and the domain model need this field.
-* `VersionSequence` must allow gaps in the numbering; numbers are still never
-  reused.
-* The library runs a periodic job and needs a conditional removal that checks
-  letters and snapshots in the same step, on all databases.
+* The schema of #6 gets foreign keys, an image table, version–image links, the
+  moment of eligibility per version and a high-water mark per template.
+* The domain invariant “numbers from 1 without gaps” of ADR-018 changes; the
+  aggregate checks against the high-water mark instead.
+* The library runs a periodic job and a conditional removal on all databases.
 * With D2, the HTML of a version refers to images by hash; the renderer
   (xref:adr-004-rendering-pipeline-fuer-vorschau-und-pdf[ADR-004]) resolves
   these references from the persistence.
-* An image shared by several versions is removed only with the last of them; a
-  mistake there would damage versions that a letter refers to. We propose not
-  to track this as a separate risk, because the tests required by QS-018 (c)
-  cover it; the owner confirms this with the ADR.
+* A defect or race in the cleanup could remove data still needed:
+  xref:r-012-cleanup-removes-template-data-still-needed[R-012]. The foreign
+  keys, the conditional removal and the tests above are its mitigation.
 
 ==== Neutral or Follow-Up
 
-* #117: implement the cleanup, the shared image table and the tests of QS-018.
-* #6: the JDBC schema takes over the moment of eligibility and the image table.
+* #6: the JDBC schema with foreign keys, image table and high-water mark.
+* #117: implement the cleanup and the tests listed above, and measure QS-018.
 * After acceptance: show removal in the state diagram of the template version
-  in the cross-cutting concepts.
+  in the cross-cutting concepts, and adjust the invariant in ADR-018.
 
 === Impact
 
@@ -319,22 +437,22 @@ include::generated/adr-028-cleanup-and-deduplication-of-template-versions-tracea
   up most of its bytes.
 * Returning to a previous version means taking its content into a new draft;
   a superseded version is never published again (ADR-022).
+* Both supported databases check foreign keys against uncommitted inserts of
+  a concurrent transaction (MariaDB/MySQL with InnoDB); the concurrency tests
+  confirm this.
 
 === Open Questions
 
-* Question 1: Which references besides saved letters keep a version? Does a
-  stored snapshot count (R2, recommended), and does a logically deleted letter
-  count as a saved letter?
-* Question 2: Is the period of 90 days long enough to return to the previous
-  version, or is the direct predecessor always kept (P2, recommended)?
-* Question 3: Are images stored once per hash (D2, recommended), with the bound
-  for QS-018 (a) proposed above?
+* None on the direction; the owner set it in the review of PR #122. Open until
+  acceptance are the rules on integrity, numbering and operation (see Review
+  Notes).
 
 === Review Notes
 
 Before acceptance, the owner confirms:
 
-* the answers to the three open questions;
-* that the newest released version is kept even when it is withdrawn;
-* that the risk of removing a shared image too early is covered by the tests of
-  QS-018 (c) and not tracked separately.
+* the rules on referential integrity, removal of images, version numbers and
+  operation, which answer the findings of the review of PR #122;
+* the replacement of the invariant of ADR-018 by the high-water mark;
+* R-012 as the risk of the cleanup, with its mitigation;
+* the changed QS-018 (a) and (c), which goes back to review.

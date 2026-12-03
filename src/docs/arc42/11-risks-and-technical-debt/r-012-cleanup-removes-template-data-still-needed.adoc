@@ -1,0 +1,106 @@
+---
+id: R-012-cleanup-removes-template-data-still-needed
+type: Risk
+title: 'Cleanup removes template data that is still needed'
+status: proposed
+owner: 'Architecture'
+created: '2026-12-03'
+reviewed: false
+summary: 'The cleanup of template versions and shared images can, through a defect or a race with a concurrent save, publication or cleanup run, remove a version or image that a letter, a snapshot or another version still needs. Foreign keys, the conditional removal in one transaction and targeted tests reduce the risk.'
+derived_from:
+- type: external
+  description: 'Architecture review of PR #122 on 2026-12-03: record the data-loss and integrity risk of the cleanup unless existing risks and tests cover it'
+  uri: https://github.com/dieterbaier/letterwright/pull/122
+tags:
+- risk
+- persistence
+- integrity
+- versioning
+relations:
+- type: affects
+  target: QS-008-unveraenderliche-schreiben
+  status: proposed
+  rationale: 'A saved letter whose versions are removed can no longer be assigned to them; its PDF itself is not touched.'
+  reviewed: false
+- type: affects
+  target: QS-018-growth-of-database-and-template-versions
+  status: proposed
+  rationale: 'The tests of stimulus (c) are the evidence that the protection conditions hold.'
+  reviewed: false
+metadata_version: '1.0'
+---
+[[r-012-cleanup-removes-template-data-still-needed]]
+== R-012: Cleanup Removes Template Data That Is Still Needed
+
+=== Status
+
+Proposed.
+
+This risk was identified with AI assistance from the review of PR #122
+(xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]). No
+existing risk covers the loss of template data: R-006 concerns BLOB behaviour,
+R-010 the PDF in the host's DMS. It names a topic for review and does not
+decide risk acceptance.
+
+=== Risk Statement
+
+Because the library removes superseded and withdrawn template versions and the
+images they no longer share, a defect in the protection rules or a race with a
+concurrent save, publication or second cleanup run may remove a version or an
+image that a saved letter, a stored snapshot or another version still needs,
+leading to letters that can no longer be assigned to their versions, failed
+saves, or versions with a missing image.
+
+=== Assessment
+
+[cols="1,3", options="header"]
+|===
+| Field | Value
+| Likelihood | Low with foreign keys on every reference; higher if a reference is checked only in the query.
+| Impact | High. Removed data cannot be restored by the library; the assignment of a letter to its versions (QG-005) is lost. The PDF of a letter stays byte-identical (QS-008).
+| Priority | Medium.
+| Timeframe | From the first cleanup run, 90 days after the first supersession (#117).
+| Confidence | Medium.
+|===
+
+=== Mitigation Options
+
+* Foreign keys without cascading deletes on every reference to a version and
+  an image, for both template types (ADR-028, ADR-006). Under concurrency a
+  removal fails rather than succeeds.
+* The removal of a version, its image links and its no longer linked images in
+  one transaction, with the conditions evaluated in the deleting statements.
+* The tests of
+  xref:qs-018-growth-of-database-and-template-versions[QS-018] (c) and of
+  ADR-028: each protection condition, identical images across versions, removal
+  of the last reference, concurrent save, reuse and cleanup, and rollback, on
+  PostgreSQL and MariaDB/MySQL.
+* Backups of the host's database remain the last resort; the library does not
+  provide a restore.
+
+=== Decision or Acceptance
+
+Open. The owner decides with the acceptance of ADR-028.
+
+=== Impact
+
+include::generated/r-012-cleanup-removes-template-data-still-needed-impact.adoc[leveloffset=+2]
+
+=== Traceability
+
+include::generated/r-012-cleanup-removes-template-data-still-needed-attributes.adoc[]
+
+ifdef::derived_from_description[]
+==== Derived from
+{derived_from_description}
+endif::[]
+
+include::generated/r-012-cleanup-removes-template-data-still-needed-traceability.adoc[leveloffset=+2]
+
+=== Open Questions
+
+* None.
+
+=== Review Notes
+
+* Confirm likelihood, impact and the mitigation before accepting ADR-028.

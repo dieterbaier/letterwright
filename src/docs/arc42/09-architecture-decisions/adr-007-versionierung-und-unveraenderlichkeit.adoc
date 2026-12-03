@@ -52,9 +52,9 @@ We propose:
   changes create a new version. At most one version per template is
   published; the previous one is then *superseded*; addendum of 2026-11-22,
   see xref:adr-022-eine-veroeffentlichte-version-je-vorlage[ADR-022].
-  Superseded and withdrawn versions that nothing refers to may be removed
-  after a retention period, and versions share unchanged images; proposed
-  addendum of 2026-12-03, see
+  Superseded and withdrawn versions that no longer need protection, for
+  example by a saved letter, may be removed after a retention period, and
+  versions share unchanged images; proposed addendum of 2026-12-03, see
   xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028].
 * A **stored letter** stores the generated PDF, a SHA-256 checksum
   and the IDs of the template versions used. It is **never rendered again**.
