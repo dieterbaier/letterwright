@@ -10,8 +10,9 @@ abgeschlossen. Die Ablage der PDFs im DMS des Hosts ist entschieden: ADR-025
 (Schnittstelle `DocumentStorage`, Ausgänge, Löschen mit Veto, Markierung
 fehlender PDFs, verwaiste PDFs) und ADR-026 (Streams in der SPI, Prüfung von
 Größe und Prüfsumme vor der Auslieferung). Der Kern kennt die Ausgänge der
-Ablage (#90). Offen unter #60 sind #98, #91, #92 und #93, außerdem der schmale
-BOM-Export (#32).
+Ablage (#90), prüft Größe und Prüfsumme beim Lesen mit dem Werttyp `Pdf` (#98)
+und speichert über die SPI `DocumentStorage` im DMS des Hosts (#91). Offen unter
+#60 sind #100, #92 und #93, außerdem der schmale BOM-Export (#32).
 
 == The plan
 
@@ -23,10 +24,11 @@ des Hosts (ADR-023) und die Sprachumstellung (ADR-024), weil jeder weitere
 
 Die Ablage beim Host (#60) kommt vor der Persistenz (#6), weil sie deren Schema
 bestimmt: Schlüssel als opaker Text, Spalten für Markierung und Größe des PDFs,
-Datenbankablage über Streams. Innerhalb von #60 kommt #98 vor oder mit #91: Der
-Werttyp `Pdf` und die Prüfung beim Lesen legen die Form des Ports fest, auf die
-`adapter-host` in #91 die SPI abbildet. #92 und #93 brauchen die Persistenz
-(#6). #6 liefert, was #10 für Bean, Commit und Rollback der Java-API braucht.
+Datenbankablage über Streams. #91 wurde am 2026-12-03 geschnitten: Die
+Abfrage für verwaiste PDFs ist #100, der Datenbankspeicher als Rückfall und die
+Datenbanktests der Abfrage gehören zu #6. Reihenfolge: #100, dann #6, dann #92
+und #93, die die Persistenz brauchen. #6 liefert, was #10 für Bean, Commit und
+Rollback der Java-API braucht.
 
 [options="checklist"]
 * [x] Fachmodell mit DDD-Rollen und Selbstvalidierung (PR #57, ADR-018): #51
@@ -45,8 +47,10 @@ Werttyp `Pdf` und die Prüfung beim Lesen legen die Form des Ports fest, auf die
 * [x] ADR zur Ablage im DMS des Hosts (PR #89, ADR-025) mit Nachträgen zu fehlenden und verwaisten PDFs (PR #94): #60
 * [x] Ausgänge der Ablage im Kern: fehlendes PDF, Veto beim Entfernen (PR #95): #90
 * [x] ADR zu Transport und Prüfung von PDFs (PR #97, ADR-026), dazu QS-014 und der Nachtrag in QS-012: #96
-* [ ] Werttyp `Pdf`, Größe am Schreiben, Prüfung von Größe und Prüfsumme beim Lesen: #98
-* [ ] SPI `DocumentStorage` mit Streams, Abbildung in `adapter-host`, Auswahl im Starter, Abfrage für verwaiste PDFs: #91
+* [x] Werttyp `Pdf`, Größe am Schreiben, Prüfung von Größe und Prüfsumme beim Lesen (PR #99): #98
+* [x] SPI `DocumentStorage` mit Streams, `HostDocumentStore` in `adapter-host`, Auswahl im Starter (PR #101): #91
+* [ ] Abfrage für verwaiste PDFs in der Java-API: #100
+* [ ] Datenbankspeicher als Rückfall ohne `DocumentStorage`, Datenbanktests der Abfrage aus #100: #6
 * [ ] Fehlende PDFs markieren, ausblenden und in der Admin-Ansicht bereinigen: #92 (braucht #6)
 * [ ] Löschen im DMS und Rollback der Datenbank nachweisen: #93 (braucht #6 und die Markierung aus #92)
 * [ ] Spring-Boot-BOM schmal exportieren: #32
@@ -63,16 +67,23 @@ Der Port `DocumentStore` liefert beim Laden „gefunden“ oder „fehlt“ und 
 Entfernen „entfernt“, „nicht entfernt“ mit Grund oder „fehlt“. Der Download hat
 die Fälle `PdfMissing` und `PdfChanged`. Ein Veto der Ablage blockiert ein hartes
 Löschen mit `Blocked`; dass das Schreiben erhalten bleibt, ist der Rollback an
-der Eingangsgrenze und wird in #93 nachgewiesen. Noch arbeitet der Port mit
-`byte[]`; ADR-026 ersetzt das durch Streams und den Werttyp `Pdf` (#98).
+der Eingangsgrenze und wird in #93 nachgewiesen. Der Port überträgt PDFs als
+Streams. Beim Lesen prüft `Pdf.read` Größe und SHA-256, bevor ein Byte
+ausgeliefert wird; weder die Ablage noch ein Ziel bekommt das interne Array.
+
+Mit einer Bean `DocumentStorage` verdrahtet der Starter `HostDocumentStore`.
+Der Host bekommt den Stream nur für die Dauer von `store`; ein Schlüssel ohne
+vollständig gelesenen Stream, auch nach Überspringen, ist `HostContractViolated`.
+Ohne `DocumentStorage` gibt es bis #6 keinen `DocumentStore`.
 
 Der Kern protokolliert über die SLF4J-API, den Provider bringt der Host. Eine
 Warnung nennt keine Daten, die vom Host kommen (Grund, Exception-Message).
 
 Was die Adapter einlösen müssen, steht als Kommentar in den Issues: #6
-(Schema mit Schlüssel als Text, Markierung, Größe, Streams), #10 (Bean der
-Java-API, Rollback bei Ablehnung, `Repr-Digest` beim Download, Messung nach
-QS-012 und QS-014), #91 (Streams, wer welchen Stream schließt, Vertragstests).
+(Schema mit Schlüssel als Text, Markierung, Größe, Streams, Datenbankspeicher
+als Rückfall, Datenbanktests der Abfrage aus #100), #10 (Bean der Java-API,
+Rollback bei Ablehnung, `Repr-Digest` beim Download, Messung nach QS-012 und
+QS-014, Verdrahtung der Anwendungsfälle).
 
 == Open in this topic
 

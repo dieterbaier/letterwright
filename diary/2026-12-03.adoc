@@ -1,0 +1,79 @@
+= Projekttagebuch 2026-12-03
+
+Thema `domaene-und-host`, Issue #60. Rekonstruiert aus `git log 783f2f5..9b16890`
+auf `main`, den PRs #99 und #101 mit ihren Reviews und Kommentaren und den
+Issues #6, #60, #91, #98 und #100.
+
+== Was geschah
+
+* **Clock-in:** Arbeitsstand sauber, kein offener PR. Die CI für `11d0deb`, die
+  nach dem Ausfall von GitHub Actions offen war, war nachgeholt und grün. Der
+  Owner hatte wenig Zeit; der Prototyp (#3) ruhte, Fokus war #98.
+* **#98 umgesetzt und gemergt** (PR #99): Werttyp `Pdf` und `PdfSize`. Das
+  Schreiben trägt die Größe seines PDFs, der Port `DocumentStore` überträgt
+  Streams, `DownloadLetterService` liefert erst nach geprüfter Größe und
+  Prüfsumme aus. Neues Szenario „The document store delivers more bytes than
+  were saved“.
+* **Review von PR #99:** Zwei Wege, das geprüfte PDF nachträglich zu ändern.
+  `content()` gab einen `ByteArrayInputStream` zurück, dessen `transferTo` in
+  Java 21 das interne Array an das Ziel weiterreicht, und `read()` ließ die
+  Ablage direkt in das spätere interne Array lesen. Behoben mit einem eigenen
+  Inhaltsstream und einem separaten Lesepuffer; SHA-256 entsteht beim Lesen.
+  ADR-026 („One copy“) und das erste Kriterium von #98 angepasst.
+* **#91 geschnitten:** Die Abfrage für verwaiste PDFs wurde #100. Der
+  Datenbankspeicher als Rückfall und die Datenbanktests der Abfrage gehören zu
+  #6, weil es noch keine Persistenz gibt. Kommentare in #6 und #60.
+* **#91 umgesetzt und gemergt** (PR #101): SPI `DocumentStorage` mit
+  `StoreRequest`, `DocumentKey`, `LoadResult`, `RemoveResult`;
+  `HostDocumentStore` in `adapter-host`; der Starter verdrahtet ihn bei einer
+  Bean `DocumentStorage`; Beispiel-Ablage im Host-Vertragstest; neue
+  Feature-Datei `document-storage.feature`.
+* **Review von PR #101:** Der geliehene Stream erbte `skip`, das über `read`
+  läuft und übersprungene Bytes als gelesen zählte. Positives Überspringen
+  wirft jetzt eine `IOException`. Die Javadoc sagt, dass ein gescheitertes
+  Speichern ein verwaistes PDF im DMS hinterlassen kann.
+
+== Entscheidungen des Owners
+
+* `ReadOutcome.Found` trägt den Stream der Ablage; der Kern erzeugt das `Pdf`
+  erst nach der Prüfung. „Geprüftes PDF“ ist der Glossarbegriff.
+* #91 in zwei Teile: SPI, Adapter, Starter und Vertragstest in #91, die Abfrage
+  für verwaiste PDFs in #100.
+* Größe in `StoreRequest` als `long`, im Kern `PdfSize(int)`. `DocumentKey`
+  bleibt eigener opaker SPI-Typ.
+* `HostDocumentStore` prüft selbst, dass der Host den Stream vollständig gelesen
+  hat.
+* Was die Bibliothek mit den Streams macht, prüfen Adapter und Kern, nicht der
+  Host-Vertragstest.
+
+== Gelernt
+
+* **Ein Werttyp über einem Array ist nur so dicht wie jeder Weg zum Array.**
+  Defensive Kopien beim Erzeugen helfen nicht, wenn ein JDK-Stream das Array
+  über `transferTo` herausgibt oder eine fremde Quelle direkt hineinschreibt.
+* **Ein Zähler auf einem `InputStream` muss jede geerbte Methode kennen.**
+  `skip` und `skipNBytes` laufen in den Standardimplementierungen über `read`.
+  Wer nur `read` zählt, zählt Überspringen als Lesen. 0 aus `skip` zurückzugeben
+  hilft nicht, weil `skipNBytes` dann auf `read()` ausweicht.
+* **Von `InputStream` erben statt von `FilterInputStream`,** wenn alle
+  Standardmethoden über die eigene `read`-Methode laufen sollen.
+
+== Offen
+
+* Nächster Schritt im Thema: #100, dann #6.
+* QS-014 und der Nachtrag in QS-012: Werte im ersten Referenzlauf prüfen.
+* Prototyp (#3): axesCheck-Warnungen, NVDA-Kriterien der Vorschau und Annahme
+  von ADR-003, ADR-005 und ADR-014 durch den Owner.
+
+== Gelesen
+
+* Toolkit-Skills: `clock-in`, `implement-issue-workflow`, `commit-message`,
+  `convergence-check`, `slice-issues`, `clock-out`; projektlokal `code-stil`.
+* Projekt: `progress/domaene-und-host.adoc`, `progress/prototyp.adoc`,
+  `diary/2026-12-02.adoc`, ADR-025, ADR-026, Glossar, Bausteinsicht,
+  Laufzeitsicht, `features/letters/download-letter.feature`,
+  `features/letters/letter-save-callback.feature`.
+* GitHub: Issues #3, #6, #60, #91, #98, #100; PR #95 (Beschreibung), #99 und #101
+  mit Reviews, Kommentaren und Checks; Workflow-Läufe auf `main`.
+* Repository: Branch-Abgleich beim Clock-in (`SWEEP: CLEAR`) und beim Clock-out
+  (`session-diary` 8 hinter `main`, nichts voraus; sonst keine Branches).
