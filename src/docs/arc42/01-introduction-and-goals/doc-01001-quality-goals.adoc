@@ -7,7 +7,7 @@ owner: 'Architecture'
 created: '2026-11-14'
 reviewed: false
 generated: false
-summary: 'The five quality goals that drive architecture decisions.'
+summary: 'The five ranked quality goals that drive architecture decisions, and the subordinate goals.'
 tags:
 - quality
 relations: []
@@ -16,37 +16,72 @@ metadata_version: '1.0'
 [[quality-goals]]
 == Quality Goals
 
-[cols="1,2,4", options="header"]
-|===
-| ID | Goal | Rationale
+The goals are ranked. When two goals conflict, the goal with the higher
+priority wins. The ranking was set by the owner on 2026-12-03 (issue #110) and
+is proposed until the owner accepts it in the review of issue #111.
 
+[cols="1,1,2,4", options="header"]
+|===
+| Priority | ID | Goal | Rationale
+
+| 1
 | QG-001
 | Accessibility and standards conformance
 | Preview and saved document are accessible; saved documents are
   PDF/A-conformant (xref:qs-001-pdfa-konformitaet[QS-001], xref:qs-002-barrierefreies-pdf[QS-002],
   xref:qs-003-barrierefreie-vorschau[QS-003]).
 
+| 2
 | QG-002
 | Fidelity
 | Preview and saved document look the same; a business letterhead complies with
   DIN 5008 (xref:qs-004-wiedergabetreue-vorschau-und-pdf[QS-004],
   xref:qs-005-din-5008-masshaltigkeit[QS-005]).
 
-| QG-003
-| Maintainability by business users
-| Non-technical people maintain letterheads and letter templates
-  (xref:qs-006-briefpapier-pflege-durch-fachanwender[QS-006]).
-
+| 3
 | QG-004
 | Integrability
 | The library can be integrated into existing applications with little effort
   (xref:qs-007-integration-in-host-anwendung[QS-007]).
 
-| QG-005
-| Traceability
-| Saved letters stay unchanged and can be assigned to their template versions
-  (xref:qs-008-unveraenderliche-schreiben[QS-008]).
+| 4
+| QG-006
+| Sustainability (resource consumption)
+| Every letter costs as little memory, CPU time and transferred data as
+  possible, in the host's JVM, in the browser and in the build. The consumption
+  is measured and checked in the pipeline like every other goal
+  (xref:qs-015-backend-resource-consumption[QS-015],
+  xref:qs-016-preview-resource-consumption-in-the-browser[QS-016],
+  xref:qs-017-transferred-bytes[QS-017],
+  xref:qs-018-growth-of-database-and-template-versions[QS-018],
+  xref:qs-019-carbon-estimate-per-letter[QS-019]).
+
+| 5
+| QG-003
+| Maintainability by business users
+| Non-technical people maintain letterheads and letter templates
+  (xref:qs-006-briefpapier-pflege-durch-fachanwender[QS-006]).
+  A conflict with QG-006 is questioned critically before QG-006 wins, because
+  maintenance by business users is a central business requirement.
 |===
 
-Testability with 80 % coverage is a binding constraint
-(xref:qs-011-testabdeckung-als-build-gate[QS-011]).
+=== Subordinate Quality Goals
+
+Subordinate goals give way to every ranked goal.
+
+[cols="1,2,4", options="header"]
+|===
+| ID | Goal | Rationale
+
+| QG-005
+| Traceability to template versions
+| A saved letter can be assigned to the versions of the letterhead and letter
+  template it was created from (xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]).
+  Until 2026-12-03, QG-005 also covered the immutability of saved letters;
+  that part is now constraint RB-13.
+|===
+
+The immutability of saved letters (RB-13,
+xref:qs-008-unveraenderliche-schreiben[QS-008]) and testability with 80 %
+coverage (RB-05, xref:qs-011-testabdeckung-als-build-gate[QS-011]) are binding
+constraints, not goals to trade.

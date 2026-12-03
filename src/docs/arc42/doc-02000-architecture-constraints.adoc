@@ -32,4 +32,5 @@ metadata_version: '1.0'
 | RB-10 | The host application decides deletion and retention rules | Owner
 | RB-11 | AI-assisted development with the architecture-knowledge-toolkit | Issue #1
 | RB-12 | Dropped. Was: documentation and ubiquitous language in German. Replaced by xref:adr-024-sprache-der-ubiquitous-language-im-code[ADR-024]: code and documentation in English, domain glossary bilingual | Owner
+| RB-13 | Saved letters stay unchanged; every delivered PDF matches the checksum computed at save time (xref:qs-008-unveraenderliche-schreiben[QS-008]). Was part of quality goal QG-005 until 2026-12-03 | Owner (issue #110)
 |===
