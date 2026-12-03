@@ -83,8 +83,8 @@ App -> App: Load letter; visible?
 App -> Host: May the user download for this reference? (ForLetter)
 Host --> App: allowed
 App -> Per: Read PDF
-Per --> App: PDF
-App -> App: Checksum equal to the one from saving?
+Per --> App: PDF as a stream
+App -> App: Read at most size + 1 bytes;\nsize and checksum equal to the ones from saving?
 App --> Web: PDF (unchanged)
 Web --> UI: 200, PDF
 @enduml
@@ -130,10 +130,13 @@ store's reason or error, which can contain business references
 (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]). The behavior is specified
 in `features/letters/save-letter.feature`.
 
-Downloading delivers the PDF only if its SHA-256 checksum matches the one from
-saving
-(xref:qs-008-unveraenderliche-schreiben[QS-008]). If it differs, the download
-reports a changed PDF and delivers nothing. If the document store confirms that
+Downloading delivers the PDF only if its size and its SHA-256 checksum match
+the ones from saving
+(xref:qs-008-unveraenderliche-schreiben[QS-008]). The library reads the stream
+of the store completely, at most the saved size plus one byte, and closes it,
+also on errors; only then does it deliver the first byte
+(xref:adr-026-transport-and-verification-of-pdfs[ADR-026]). If size or checksum
+differ, the download reports a changed PDF and delivers nothing. If the document store confirms that
 the PDF is missing, for example because the host's DMS deleted it, the download
 reports a missing PDF
 (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]). Both are reported only to
