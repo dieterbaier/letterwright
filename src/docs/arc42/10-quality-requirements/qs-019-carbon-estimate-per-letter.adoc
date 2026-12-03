@@ -28,7 +28,8 @@ Proposed.
 Drafted with AI assistance from the clarification with the owner on
 2026-12-03 (xref:quality-goals[QG-006], epic #110). The functional unit, the
 grid and the retention period are the owner's decisions from that
-clarification. The scenario reports values and has no gate.
+clarification. The scenario reports values and has no gate. The owner
+reviewed the retention period and the scope of the estimate in PR #120.
 
 === Scenario
 
@@ -54,11 +55,24 @@ it. The SCI makes the parts comparable in one unit.
 === Measurement
 
 * *Functional unit:* the life cycle of one letter: one preview, one save, one
-  download and the storage of the PDF for 6 years, the retention period of
-  business letters.
+  download and the storage of the PDF for 6 years.
+* *Retention period:* 6 years is a configurable model value and a
+  simplification for the reference scenario. It follows the retention of
+  received business letters and copies of sent business letters in
+  https://www.gesetze-im-internet.de/hgb/__257.html[§ 257 (1) no. 2 and 3,
+  (4) and (5) HGB], counted from the end of the year of receipt or dispatch.
+  The actual retention is decided by the host (RB-10).
+* *Scope:* operational emissions (energy times carbon intensity) and the
+  share of the embodied emissions of the hardware, as defined by SCI. The
+  embodied share is part of issue #113. As long as the report covers only
+  operational emissions, it names the value "operational SCI" and does not
+  present it as the full SCI.
 * *Energy:* CPU time and memory of QS-015 and QS-016, transferred bytes of
   QS-017 and stored bytes of the PDF, converted with the coefficients of Cloud
   Carbon Footprint.
+* *Embodied emissions:* the share of the hardware's manufacturing emissions
+  for the time and capacity the letter uses, for example for CPU, memory and
+  storage of the PDF.
 * *Carbon intensity:* the German grid, from a source updated every year.
 * *Runner minutes:* of the run, read from the GitHub API. Reported only.
 * All parameters are configurable. The formula and the source of the
@@ -67,6 +81,7 @@ it. The SCI makes the parts comparable in one unit.
 === Assumptions
 
 * The location of the host is unknown; the German grid stands for it.
+* The retention of 6 years stands for the host's actual retention.
 * The estimate is no measurement of energy. It is meant for trends, not for
   absolute statements.
 
