@@ -2,10 +2,10 @@
 id: QS-012-erzeugungsdauer
 type: QualityScenario
 title: 'Generation time of preview and PDF'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-11-14'
-reviewed: false
+reviewed: true
 summary: 'The preview and PDF of a two-page letter are available fast enough not to disturb the workflow.'
 tags:
 - quality
@@ -18,10 +18,8 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
-
-The response measure is a reviewable target. Treat uncertain values as
-assumptions until confirmed.
+Accepted on 2026-12-03 by the owner after the review of PR #108
+(issue #107).
 
 === Scenario
 
@@ -38,7 +36,7 @@ assumptions until confirmed.
 
 === Rationale
 
-No volume estimates are available; the values are assumptions for a smooth workflow.
+No volume estimates are available; the values are targets for a smooth workflow, confirmed by the owner on acceptance.
 
 === Measurement
 
@@ -51,7 +49,7 @@ No volume estimates are available; the values are assumptions for a smooth workf
 
 === Assumptions
 
-* Values and load are assumptions and must be confirmed with the owner.
+* The owner confirmed values and load on acceptance (2026-12-03).
 * The number of rounds follows QS-014; the owner confirmed it in the review
   of PR #108 (2026-12-03).
 * Addendum 2026-12-02 (review of PR #97): the confirmed storage in the

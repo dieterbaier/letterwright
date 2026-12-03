@@ -2,10 +2,10 @@
 id: DOC-12000-glossary
 type: Document
 title: 'Glossary'
-status: draft
+status: accepted
 owner: 'Architecture'
 created: '2026-11-14'
-reviewed: false
+reviewed: true
 generated: false
 summary: 'Ubiquitous language of letterwright, bilingual: German domain term and binding English term in code (ADR-024).'
 tags:
