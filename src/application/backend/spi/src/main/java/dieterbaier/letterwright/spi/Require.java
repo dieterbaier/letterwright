@@ -19,6 +19,13 @@ final class Require {
         return value;
     }
 
+    static long positive(long value, String label) {
+        if (value < 1) {
+            throw new IllegalArgumentException(label + " must be at least 1, was " + value);
+        }
+        return value;
+    }
+
     static String text(@Nullable String text, String label) {
         String present = value(text, label);
         if (present.isBlank()) {
