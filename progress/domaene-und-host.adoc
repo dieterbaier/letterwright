@@ -49,6 +49,8 @@ Rollback der Java-API braucht.
 * [x] ADR zu Transport und Prüfung von PDFs (PR #97, ADR-026), dazu QS-014 und der Nachtrag in QS-012: #96
 * [x] Werttyp `Pdf`, Größe am Schreiben, Prüfung von Größe und Prüfsumme beim Lesen (PR #99): #98
 * [x] SPI `DocumentStorage` mit Streams, `HostDocumentStore` in `adapter-host`, Auswahl im Starter (PR #101): #91
+* [x] Fachmodell als Schaubild in Kapitel 8: Aggregate und Zustände (PR #104, angenommen mit #105 und #106): #103
+* [x] p95 im Glossar, Messumfang in QS-012; QS-012 und Glossar angenommen (PR #108, #109): #107
 * [ ] Abfrage für verwaiste PDFs in der Java-API: #100
 * [ ] Datenbankspeicher als Rückfall ohne `DocumentStorage`, Datenbanktests der Abfrage aus #100: #6
 * [ ] Fehlende PDFs markieren, ausblenden und in der Admin-Ansicht bereinigen: #92 (braucht #6)
@@ -87,8 +89,10 @@ QS-014, Verdrahtung der Anwendungsfälle).
 
 == Open in this topic
 
-* QS-014 und der Nachtrag in QS-012 stehen auf `proposed`. Die Zielwerte und das
-  Referenz-DMS werden im ersten Referenzlauf geprüft.
+* QS-012 ist angenommen, Zielwerte und Messumfang hat der Owner bestätigt.
+  QS-014 steht auf `proposed`; Zielwerte und Referenz-DMS werden im ersten
+  Referenzlauf geprüft. Ob die Werte von QS-012 halten, zeigt erst die Messung
+  in #10.
 * `features/<bereich>/` wird nach dem Vorschlag in #46 genutzt, ist aber noch
   nicht als Konvention entschieden.
 * #9: Wie die Bezugstypen eines Hosts zur Auswahl kommen, ohne neue

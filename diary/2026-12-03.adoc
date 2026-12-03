@@ -2,7 +2,9 @@
 
 Thema `domaene-und-host`, Issue #60. Rekonstruiert aus `git log 783f2f5..9b16890`
 auf `main`, den PRs #99 und #101 mit ihren Reviews und Kommentaren und den
-Issues #6, #60, #91, #98 und #100.
+Issues #6, #60, #91, #98 und #100. Die zweite Sitzung des Tages aus
+`git log 4f21b21..3f17e89`, den PRs #104 bis #106, #108 und #109 und den
+Issues #103 und #107.
 
 == Was geschah
 
@@ -36,6 +38,19 @@ Issues #6, #60, #91, #98 und #100.
   läuft und übersprungene Bytes als gelesen zählte. Positives Überspringen
   wirft jetzt eine `IOException`. Die Javadoc sagt, dass ein gescheitertes
   Speichern ein verwaistes PDF im DMS hinterlassen kann.
+* **Zweite Sitzung: Fachmodell als Schaubild** (#103, PR #104). Der Owner
+  vermisste das Domänenmodell in der Architekturdoku; entschieden dagegen war
+  nichts, es fehlte nur. Kapitel 8, Abschnitt „Domain Model“, zeigt jetzt ein
+  Klassendiagramm der vier Aggregate mit Paketen und Verweisen über IDs und
+  `VersionReference` sowie Zustandsdiagramme für Vorlagenversion, Snapshot und
+  Schreiben, abgeleitet aus dem Code. Die Bausteinsicht verlinkt darauf.
+  Kapitel 8 ist danach `reviewed: true` (PR #105) und `accepted` (PR #106).
+* **p95 erklärt und Messumfang festgelegt** (#107, PR #108). Das Glossar
+  definiert p95. QS-012 übernimmt das Messschema von QS-014: Runden zu je 10
+  gleichzeitigen Erzeugungen, 5 Aufwärm- und 50 Messrunden. Im Review bat der
+  Owner per PR-Kommentar, den gemessenen p95 vom vorgegebenen Limit zu
+  trennen; übernommen. Glossar und QS-012 sind danach `accepted` und
+  `reviewed: true` (PR #109).
 
 == Entscheidungen des Owners
 
@@ -49,6 +64,10 @@ Issues #6, #60, #91, #98 und #100.
   hat.
 * Was die Bibliothek mit den Streams macht, prüfen Adapter und Kern, nicht der
   Host-Vertragstest.
+* Das Fachmodell gehört als Schaubild in die Architekturdoku, mit
+  Zustandsdiagrammen.
+* QS-012: 50 Messrunden, und die Zielwerte (Vorschau 2 s, Speichern 3 s, 10
+  gleichzeitige Erzeugungen) sind bestätigt.
 
 == Gelernt
 
@@ -61,6 +80,11 @@ Issues #6, #60, #91, #98 und #100.
   hilft nicht, weil `skipNBytes` dann auf `read()` ausweicht.
 * **Von `InputStream` erben statt von `FilterInputStream`,** wenn alle
   Standardmethoden über die eigene `read`-Methode laufen sollen.
+* **Ein Perzentil braucht eine Grundgesamtheit.** Ein p95-Ziel ohne Zahl der
+  Messungen lässt sich nicht prüfen; bei 20 Messungen ist es der
+  zweitlangsamste Wert.
+* **„Reviewed“ heißt nicht „keine Änderungen“.** Vor dem Merge die Kommentare
+  am PR lesen; dort stand eine Bitte, die im Chat nicht vorkam.
 
 == Offen
 
@@ -68,7 +92,8 @@ Issues #6, #60, #91, #98 und #100.
 * `src/docs/doc-004-roadmap.adoc` ist veraltet: Sie beschreibt noch
   „Phase 0: Architecture (this increment)“ und kündigt die Epics erst an. An den
   Stand und die Roadmap der README (PR #102) angleichen, als eigener PR.
-* QS-014 und der Nachtrag in QS-012: Werte im ersten Referenzlauf prüfen.
+* QS-014: Werte im ersten Referenzlauf prüfen. QS-012 ist angenommen; ob
+  die Werte halten, zeigt die Messung in #10.
 * Prototyp (#3): axesCheck-Warnungen, NVDA-Kriterien der Vorschau und Annahme
   von ADR-003, ADR-005 und ADR-014 durch den Owner.
 
@@ -84,3 +109,11 @@ Issues #6, #60, #91, #98 und #100.
   mit Reviews, Kommentaren und Checks; Workflow-Läufe auf `main`.
 * Repository: Branch-Abgleich beim Clock-in (`SWEEP: CLEAR`) und beim Clock-out
   (`session-diary` 8 hinter `main`, nichts voraus; sonst keine Branches).
+* Zweite Sitzung: Toolkit-Skills `implement-issue-workflow`, `clock-out`,
+  `clock-in` (Abschnitte Sweep und Journal), `quality-scenario` (Regeln zu
+  Status und Annahmen); Kapitel 5, 8 und 12, ADR-Verzeichnis, QS-008, QS-012,
+  QS-014, `metamodel/artifact.schema.yaml`; Fachklassen unter
+  `domain/model` (Aggregate, Zustände, `VersionSequence`, `TemplateVersion`);
+  Issues #91 (Form), #103, #107; PRs #102 (Form), #104 bis #106, #108 mit dem
+  Review-Kommentar des Owners, #109; Branch-Abgleich beim Clock-out
+  (`SWEEP: CLEAR`, `session-diary` 7 hinter `main`, nichts voraus).
