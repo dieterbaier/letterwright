@@ -48,7 +48,7 @@ regression gate applies.
 | Environment | Normal operation. Measured in the build pipeline against the database of the integration tests.
 | Artifact | Persistence of templates, versions and snapshots (xref:adr-006-datenbankagnostische-persistenz[ADR-006], xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]).
 | Response | (a) Unchanged building blocks are not stored again. (b) Besides the PDF, a letter occupies only its snapshot and metadata. (c) A version without a reference from a saved letter is removed after a retention period. The active published version is kept, even when no saved letter refers to it.
-| Response Measure | (a) Growth of the database per new version at most the size of the changed building block plus the metadata of the version; the exact bound is set with issue #112. (b) Bytes per snapshot: against the baseline at most +3 %, absolute budget open. (c) Tests prove that an unreferenced version is removed after the period, that a version referred to by a saved letter is never removed, and that the active published version is never removed.
+| Response Measure | (a) Growth of the database per new version at most the size of the changed building block plus the metadata of the version; the exact bound is proposed in xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] (issue #112). (b) Bytes per snapshot: against the baseline at most +3 %, absolute budget open. (c) Tests prove that an unreferenced version is removed after the period, that a version referred to by a saved letter is never removed, and that the active published version is never removed.
 |===
 
 === Rationale
@@ -79,8 +79,9 @@ version stays as well, because new letters are created from it.
 * The retention period for unreferenced versions is proposed as 90 days,
   counted from the moment the version becomes eligible for cleanup, for
   example when a newer version is published. The owner considers 90 days
-  plausible (review of PR #120); the period is decided with the change to
-  ADR-007 (issue #112).
+  plausible (review of PR #120); the period is decided with
+  xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]
+  (issue #112).
 * Today ADR-007 keeps every version. Until issue #112 is accepted, (a) and (c)
   are targets without an implementation.
 
@@ -102,9 +103,9 @@ include::generated/qs-018-growth-of-database-and-template-versions-traceability.
 === Open Questions
 
 * Which references besides saved letters keep a version, for example open
-  snapshots of a preview? Decided in issue #112.
-* Is the period long enough to return to the previous version? Decided in
-  issue #112.
+  snapshots of a preview? Options and recommendation in ADR-028 (issue #112).
+* Is the period long enough to return to the previous version? Options and
+  recommendation in ADR-028 (issue #112).
 * Absolute budget per snapshot, after the first reference run.
 
 === Review Notes

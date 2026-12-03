@@ -1,0 +1,340 @@
+---
+id: ADR-028-cleanup-and-deduplication-of-template-versions
+type: ADR
+title: 'Which template versions may be removed, and how unchanged building blocks are stored only once'
+status: proposed
+owner: 'Architecture'
+created: '2026-12-03'
+reviewed: false
+summary: 'Superseded and withdrawn versions of letterheads and letter templates that nothing refers to are removed 90 days after they became eligible; versions a saved letter refers to and the active published version are always kept. Images are stored once per content hash and shared between versions. Which references besides saved letters keep a version and whether the period suffices to return to the previous version are open for the owner.'
+derived_from:
+- type: external
+  description: 'Issue #112: change ADR-007 so that unreferenced template versions may be cleaned up and unchanged building blocks are not copied per version'
+  uri: https://github.com/dieterbaier/letterwright/issues/112
+- type: external
+  description: 'Owner review of PR #120 on 2026-12-03 (issue #111): versions a saved letter refers to are always kept, the active published version is always kept and this is tested; 90 days from the moment of eligibility are plausible'
+  uri: https://github.com/dieterbaier/letterwright/pull/120
+- type: external
+  description: 'Epic #110: sustainability QG-006 ranks above the subordinate goal QG-005'
+  uri: https://github.com/dieterbaier/letterwright/issues/110
+tags:
+- decision
+- versioning
+- persistence
+- sustainability
+relations:
+- type: refines
+  target: ADR-007-versionierung-und-unveraenderlichkeit
+  status: proposed
+  rationale: 'ADR-007 keeps every version. This ADR specifies which superseded and withdrawn versions may be removed and how versions share unchanged content; stored letters and their PDFs stay untouched.'
+  reviewed: false
+- type: refines
+  target: ADR-022-eine-veroeffentlichte-version-je-vorlage
+  status: proposed
+  rationale: 'ADR-022 keeps superseded and withdrawn versions unchanged. They stay unchanged, but after the retention period they may be removed if nothing refers to them.'
+  reviewed: false
+- type: depends_on
+  target: ADR-006-datenbankagnostische-persistenz
+  status: proposed
+  rationale: 'The shared image table, the reference check and the conditional removal are implemented in the JDBC adapter on all supported databases.'
+  reviewed: false
+- type: addresses
+  target: QS-018-growth-of-database-and-template-versions
+  status: proposed
+  rationale: 'Sets the rules for stimulus (c) and the storage form and bound for stimulus (a).'
+  reviewed: false
+- type: affects
+  target: QS-008-unveraenderliche-schreiben
+  status: proposed
+  rationale: 'The cleanup never touches a saved letter, its PDF or a version it refers to, so the metadata of every saved letter still name existing template versions.'
+  reviewed: false
+- type: affects
+  target: R-006-unterschiede-der-datenbanken-bei-blobs
+  status: proposed
+  rationale: 'Images become BLOBs of their own that several versions share; size limits and streaming of the BLOB types apply to them.'
+  reviewed: false
+metadata_version: '1.0'
+---
+[[adr-028-cleanup-and-deduplication-of-template-versions]]
+== ADR-028: Which template versions may be removed, and how unchanged building blocks are stored only once
+
+=== Status
+
+Proposed.
+
+Drafted with AI assistance for issue #112 (epic #110). It records the owner's
+decisions from the review of PR #120 on 2026-12-03. The rules marked as open
+below are options with a recommendation, not decisions; the owner decides them
+in the review of this ADR.
+
+=== Decision
+
+We propose to change
+xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007] as follows:
+
+* **What is always kept (owner, review of PR #120).** A version of a letterhead
+  or letter template that a saved letter refers to is never removed. The active
+  published version is never removed, even when no saved letter refers to it.
+  Tests prove both (xref:qs-018-growth-of-database-and-template-versions[QS-018]
+  (c)). Saved letters and their PDFs are never touched
+  (xref:qs-008-unveraenderliche-schreiben[QS-008]).
+* **Which versions are eligible.** Only superseded and withdrawn versions
+  (xref:adr-022-eine-veroeffentlichte-version-je-vorlage[ADR-022]). A draft is
+  never eligible. The newest released version of a template is never removed
+  either: if it is published, it is the active version; if it is withdrawn, it
+  shows why the template has no published version and keeps the numbering, so
+  that a number is never reused.
+* **Retention period (owner, review of PR #120).** An eligible version without a
+  reference is removed **90 days** after the moment it became eligible, that is
+  after it was superseded or withdrawn. The version therefore records that
+  moment.
+* **Which references keep a version (open, question 1).** We recommend option
+  R2: a version is kept as long as a saved letter, visible or logically deleted,
+  or a stored snapshot, open or consumed
+  (xref:adr-021-hoechstens-ein-schreiben-je-snapshot[ADR-021]), refers to it.
+* **Returning to the previous version (open, question 2).** We recommend option
+  P2: the direct predecessor of the newest released version is kept regardless
+  of the period, so that a template manager can always take its content into a
+  new draft.
+* **Removal is conditional.** A periodic job of the library, for example daily,
+  finds eligible versions whose period has expired. The persistence removes a
+  version only if, at the moment of removal and in the same step, still nothing
+  refers to it; a check beforehand is not enough, as with the conditional
+  delete in ADR-021.
+* **Deduplication (open, question 3).** We recommend option D2: images of a
+  version, such as the logo, are stored once per SHA-256 hash of their bytes in
+  a table of their own and are shared between versions. The HTML content and
+  the sample data stay part of each version. An image is removed together with
+  the last version that uses it, in the same step.
+* **Bound for QS-018 (a).** With D2, a new version grows the database by at most
+  its HTML content and sample data, the images that are not yet stored, and the
+  metadata of the version.
+
+=== Context
+
+ADR-007 keeps every version. Every version grows the database for as long as
+the host runs the library, and every version holds its images again, although
+a typical change touches one text block. The reference template of
+xref:qs-015-backend-resource-consumption[QS-015] has two raster images of
+about 500 KB each; the HTML content of a template is a few KB (assumption).
+
+The owner ranked sustainability (QG-006) above the subordinate goal
+traceability to template versions (QG-005) on 2026-12-03 (epic #110). The
+immutability of saved letters is constraint RB-13 (QS-008) and is not traded.
+In the review of PR #120 the owner decided what is always kept and called a
+retention period of 90 days from eligibility plausible. QS-018 names two open
+questions that this ADR prepares: which references besides saved letters keep a
+version, and whether the period is long enough to return to the previous
+version.
+
+Today's code (issue #6 has not yet built the JDBC schema):
+
+* `TemplateVersion` holds its content as one HTML string with CSS Paged Media
+  (xref:adr-003-vorlagenformat-fuer-fachanwender[ADR-003]) and its sample data.
+  How images are embedded is not yet fixed.
+* `Letter` and `Snapshot` refer to the letterhead version and the letter
+  template version by `VersionReference` (template and number).
+* `VersionSequence` requires version numbers from 1 without gaps; removing a
+  version requires changing this invariant.
+* A snapshot lives at most 30 minutes and is then deleted (ADR-007), whether
+  open or consumed.
+
+=== Decision Drivers
+
+* QG-006: the database grows with changes, not with the number of versions.
+* RB-13 and QS-008: saved letters stay byte-identical and keep their versions.
+* QG-003: template managers can go back to a previous state of their template.
+* QG-004 and QS-007: no further host interface, no configuration required.
+* ADR-006: the same behaviour on all supported databases.
+* Simplicity of the cleanup and of its tests.
+
+=== Considered Options
+
+The decision has three parts. Each part has its own options and matrix.
+
+==== Question 1: Which references keep a version
+
+R1: Only saved letters, visible or logically deleted:: A snapshot is not
+counted. Because a snapshot lives at most 30 minutes and only refers to the
+version that was published when the preview was created, it cannot refer to a
+version whose 90 days have expired. This holds only as long as the period is
+much longer than the lifetime of a snapshot.
+
+R2: Saved letters and stored snapshots:: Like R1, plus every stored snapshot,
+open or consumed. The conditional removal checks both tables. Safe even if the
+period or the snapshot lifetime changes; snapshots are short-lived, so they
+hardly delay the cleanup.
+
+R3: Like R2, plus a veto of the host:: The host may keep a version through a new
+SPI operation, for example because it stores the version of the letter template
+it received with `SavedLetter`. Gives the host control, but it is a further
+host interface and makes the cleanup depend on the host.
+
+==== Question 2: Is the period long enough to return to the previous version
+
+P1: 90 days, no exception:: Simple. After 90 days without a letter, the
+previous version is gone; whether template managers notice a problem in time is
+unknown.
+
+P2: 90 days, and the direct predecessor of the newest released version is always kept::
+One version more per template. Returning to the previous state is always
+possible, however long ago the change was. With D2 the predecessor costs little
+more than its HTML content.
+
+P3: The host sets the period, default 90 days:: Flexible, but one more setting
+to document and test; the question of whether the default is long enough
+stays.
+
+==== Question 3: How unchanged building blocks are stored
+
+D1: No deduplication:: Each version stores content, sample data and images in
+full. Only the cleanup limits the growth. Simplest, but every new version
+copies the images.
+
+D2: Images stored once per content hash (recommended):: Images go into a table
+keyed by their SHA-256 hash; the HTML of a version refers to them by hash.
+Content and sample data stay per version. Removes the largest share of the
+copies with little effort; unchanged text blocks are still stored again.
+
+D3: Every building block stored once per content hash:: The persistence splits a
+version into the building blocks of the editor (ADR-003), stores each block once
+per hash, and assembles the HTML when loading. Meets the wording of QS-018 (a)
+literally, but couples the schema to the block structure of the editor and
+costs an assembly on every load.
+
+D4: Deltas against the predecessor:: Each version stores the difference to the
+previous one. Smallest growth, but loading a version replays a chain, and
+removing a version in the middle requires rewriting its successor.
+
+=== Pugh Matrix
+
+`+1` means better support, `0` neutral, `-1` weaker support and `?` a rating
+that needs the owner. If a column contains a `?`, its sum is `?` as well. The
+matrices are unweighted.
+
+.Question 1: references that keep a version
+[.pugh-matrix]
+[cols="2,1,1,1", options="header"]
+|===
+| Criterion | R1 | R2 | R3
+| Safe independently of period and snapshot lifetime | -1 | +1 | +1
+| Simplicity of the reference check | +1 | 0 | -1
+| No further host interface (QS-007) | +1 | +1 | -1
+| Cleanup not delayed by references | +1 | 0 | ?
+s| Sum s| +2 s| +2 s| ?
+|===
+
+.Question 2: returning to the previous version
+[.pugh-matrix]
+[cols="2,1,1,1", options="header"]
+|===
+| Criterion | P1 | P2 | P3
+| Return to the previous version always possible (QG-003) | ? | +1 | ?
+| Storage growth (QG-006) | +1 | 0 | 0
+| Simplicity of rules and tests | +1 | 0 | -1
+| No required configuration by the host (QG-004) | +1 | +1 | 0
+s| Sum s| ? s| +2 s| ?
+|===
+
+.Question 3: storing unchanged building blocks
+[.pugh-matrix]
+[cols="2,1,1,1,1", options="header"]
+|===
+| Criterion | D1 | D2 | D3 | D4
+| Unchanged images not stored again (QG-006) | -1 | +1 | +1 | +1
+| Unchanged text blocks not stored again (QG-006) | -1 | -1 | +1 | +1
+| A version can be removed without touching others | +1 | 0 | 0 | -1
+| Effort in the persistence adapter (#6) | +1 | 0 | -1 | -1
+| Independent of the editor's block structure | +1 | +1 | -1 | +1
+| Loading without assembly or replay (QS-015) | +1 | +1 | -1 | -1
+s| Sum s| +2 s| +2 s| -1 s| 0
+|===
+
+=== Rationale for the Recommendations
+
+* *R2 over R1:* both sum to +2. R1 relies on the period being much longer than
+  the lifetime of a snapshot; R2 makes the rule hold by itself at the cost of
+  one more table in the check. A version that a snapshot still refers to must
+  never be missing when the letter is saved.
+* *P2:* the only option that answers question 2 without an estimate of how
+  long template managers need to notice a problem. The cost is one version per
+  template, which D2 keeps small.
+* *D2 over D1:* both sum to +2. The criteria of growth belong to QG-006, which
+  this decision is about; effort is not a ranked goal. Images make up most of
+  the bytes of a version, so D2 removes most of the copies. D3 would meet the
+  wording of QS-018 (a) for text blocks too; we propose to accept the bound
+  above instead, because a text block is a few KB.
+
+=== Consequences
+
+==== Positive
+
+* The database no longer grows with every version without limit; superseded
+  versions without letters disappear after 90 days.
+* A new version no longer copies its images.
+* Saved letters keep every version they refer to; QS-008 is unaffected.
+
+==== Negative
+
+* The version records the moment it was superseded or withdrawn; the schema of
+  #6 and the domain model need this field.
+* `VersionSequence` must allow gaps in the numbering; numbers are still never
+  reused.
+* The library runs a periodic job and needs a conditional removal that checks
+  letters and snapshots in the same step, on all databases.
+* With D2, the HTML of a version refers to images by hash; the renderer
+  (xref:adr-004-rendering-pipeline-fuer-vorschau-und-pdf[ADR-004]) resolves
+  these references from the persistence.
+* An image shared by several versions is removed only with the last of them; a
+  mistake there would damage versions that a letter refers to. We propose not
+  to track this as a separate risk, because the tests required by QS-018 (c)
+  cover it; the owner confirms this with the ADR.
+
+==== Neutral or Follow-Up
+
+* #117: implement the cleanup, the shared image table and the tests of QS-018.
+* #6: the JDBC schema takes over the moment of eligibility and the image table.
+* After acceptance: show removal in the state diagram of the template version
+  in the cross-cutting concepts.
+
+=== Impact
+
+include::generated/adr-028-cleanup-and-deduplication-of-template-versions-impact.adoc[leveloffset=+2]
+
+=== Traceability
+
+include::generated/adr-028-cleanup-and-deduplication-of-template-versions-attributes.adoc[]
+
+ifdef::derived_from_description[]
+==== Derived from
+{derived_from_description}
+endif::[]
+
+// Generated traceability fragment. Relations are maintained only in YAML front matter.
+include::generated/adr-028-cleanup-and-deduplication-of-template-versions-traceability.adoc[leveloffset=+2]
+
+=== Assumptions
+
+* The HTML content and the sample data of a version are a few KB; images make
+  up most of its bytes.
+* Returning to a previous version means taking its content into a new draft;
+  a superseded version is never published again (ADR-022).
+
+=== Open Questions
+
+* Question 1: Which references besides saved letters keep a version? Does a
+  stored snapshot count (R2, recommended), and does a logically deleted letter
+  count as a saved letter?
+* Question 2: Is the period of 90 days long enough to return to the previous
+  version, or is the direct predecessor always kept (P2, recommended)?
+* Question 3: Are images stored once per hash (D2, recommended), with the bound
+  for QS-018 (a) proposed above?
+
+=== Review Notes
+
+Before acceptance, the owner confirms:
+
+* the answers to the three open questions;
+* that the newest released version is kept even when it is withdrawn;
+* that the risk of removing a shared image too early is covered by the tests of
+  QS-018 (c) and not tracked separately.
