@@ -2,10 +2,10 @@
 id: ADR-029-resource-gate-and-path-filter-in-the-build
 type: ADR
 title: 'Resource gate and path filter in the build'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'The build gets a resource gate that fails a pull request when a value of QS-015 to QS-018 exceeds its tolerance against the baseline of main or its absolute budget. Only an approval of the owner for the head commit, the affected metrics and a reason lifts it, marked by the label accepted-regression. A path filter in a changes job skips unaffected jobs, and one aggregating gate job fails closed. This revises the rejection of a path filter in ADR-011.'
 derived_from:
 - type: external
@@ -29,44 +29,44 @@ tags:
 relations:
 - type: refines
   target: ADR-011-qualitaetsgates-im-build
-  status: proposed
+  status: accepted
   rationale: 'Adds the resource gate to the gates of ADR-011 and replaces its statement that a filter by changed paths does not pay off. The other gates of ADR-011 stay unchanged.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-015-backend-resource-consumption
-  status: proposed
+  status: accepted
   rationale: 'The gate compares allocated bytes, peak heap and CPU time of the backend with the baseline of main and the absolute budget.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-016-preview-resource-consumption-in-the-browser
-  status: proposed
+  status: accepted
   rationale: 'The gate compares TaskDuration and JSHeapUsedSize of the preview with the baseline of main and the absolute budget.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-017-transferred-bytes
-  status: proposed
+  status: accepted
   rationale: 'The gate compares transferred bytes and bundle size with the baseline of main and the absolute budget.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-018-growth-of-database-and-template-versions
-  status: proposed
+  status: accepted
   rationale: 'The gate compares the bytes per snapshot with the baseline of main and the absolute budget.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-019-carbon-estimate-per-letter
-  status: proposed
+  status: accepted
   rationale: 'Every run on main reports the runner minutes of the run, without a gate.'
-  reviewed: false
+  reviewed: true
 - type: depends_on
   target: ADR-027-tools-for-resource-measurement-and-carbon-estimate
-  status: proposed
+  status: accepted
   rationale: 'ADR-027 owns the storage and semantics of the baseline, the metric kinds and the main side that the gate relies on.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: QS-011-testabdeckung-als-build-gate
-  status: proposed
+  status: accepted
   rationale: 'With the path filter, the coverage gate runs only when the filter finds a relevant change. The filter fails closed, and main always runs everything.'
-  reviewed: false
+  reviewed: true
 metadata_version: '1.0'
 ---
 [[adr-029-resource-gate-and-path-filter-in-the-build]]
@@ -74,10 +74,10 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted on 2026-12-03 by the owner after the convergence of PRs #121, #122
+and #123 (issues #112 to #114), together with its outgoing relations.
 
-This ADR is AI-assisted and must not be treated as accepted architecture truth
-until reviewed and accepted by the accountable owner. It was drafted from the
+It was drafted from the
 owner's decisions in the clarification of epic #110 and from issue #114, and
 reworked after the architecture review and the binding owner decisions of
 2026-12-03 on PR #121.
@@ -504,6 +504,6 @@ include::generated/adr-029-resource-gate-and-path-filter-in-the-build-traceabili
 
 === Review Notes
 
-Before acceptance, the owner confirms the recommendations of the architecture
-review and the proposals of this draft. After acceptance, ADR-011 can get a
-review note that points to this ADR; its accepted text is not rewritten.
+The owner accepted the recommendations of the architecture review and the
+proposals of this draft on 2026-12-03. ADR-011 has a note in its status that
+points to this ADR; its accepted text is not rewritten.

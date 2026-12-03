@@ -2,10 +2,10 @@
 id: QS-018-growth-of-database-and-template-versions
 type: QualityScenario
 title: 'Growth of the database and the template versions'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'A new template version adds at most its HTML content, sample data, images not yet stored and metadata, a saved letter a bounded snapshot, and versions without protection are removed after 90 days.'
 derived_from:
 - type: external
@@ -23,18 +23,18 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted on 2026-12-03 by the owner after the convergence of PRs #121, #122
+and #123 (issues #112 to #114) as a target description. The absolute budgets
+are confirmed separately after the first reference run (issue #119).
 
 Reviewed by the owner as a target description in PR #120 on 2026-12-03
-(issue #111). The scenario is accepted after the first reference run and the
-owner's confirmation of the absolute budgets (issue #119), and after the
-rules for deduplication and cleanup are decided (issue #112).
+(issue #111).
 
 Changed on 2026-12-03 in PR #122 (issue #112): response and response measure
 of (a) and (c) follow
 xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028], and the
 baseline and accepted-regression rules follow xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] and xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]. This is a
-change of content; the scenario goes back to the owner's review.
+change of content; the owner accepted it on 2026-12-03.
 The physical size of the database is report-only, without a gate, by the
 owner's decision of 2026-12-03 (review of PR #122).
 
@@ -103,8 +103,8 @@ because it is a few KB (xref:adr-028-cleanup-and-deduplication-of-template-versi
 * The retention period is 90 days, counted from the moment the version was
   superseded or withdrawn (owner, review of PR #120;
   xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]).
-* Today ADR-007 keeps every version. Until xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] is accepted and #117 is
-  implemented, (a) and (c) are targets without an implementation.
+* Today ADR-007 keeps every version. Until xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] is implemented (#6,
+  #117), (a) and (c) are targets without an implementation.
 
 === Impact
 

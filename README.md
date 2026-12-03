@@ -63,7 +63,7 @@ As of December 2026:
 | #8 | Letterhead maintenance by business users | ⏳ Not started |
 | #9 | Letter template maintenance with placeholders and blocks | ⏳ Not started |
 | #11 | Example application, integration docs and release | ⏳ Not started (wireframe done) |
-| #110 | Sustainability: measure and check resource consumption | 🟡 Started: quality goal QG-006, scenarios QS-015 to QS-019 and ADR-027 to ADR-029 written; measurements (#115 to #118) and budgets (#119) open |
+| #110 | Sustainability: measure and check resource consumption | 🟡 Started: quality goal QG-006, scenarios QS-015 to QS-019 and ADR-027 to ADR-029 accepted; measurements (#115 to #118) and budgets (#119) open |
 
 The issues on GitHub carry the details; the progress of the active topics is in
 `progress/`.

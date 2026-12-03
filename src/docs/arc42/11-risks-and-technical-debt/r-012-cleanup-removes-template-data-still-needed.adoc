@@ -2,10 +2,10 @@
 id: R-012-cleanup-removes-template-data-still-needed
 type: Risk
 title: 'Cleanup removes template data that is still needed'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'The cleanup of template versions and shared images can, through a defect or a race with a concurrent save, publication or cleanup run, remove a version or image that a letter, a snapshot or another version still needs. Foreign keys, the conditional removal in one transaction and targeted tests reduce the risk.'
 derived_from:
 - type: external
@@ -19,14 +19,14 @@ tags:
 relations:
 - type: affects
   target: QS-008-unveraenderliche-schreiben
-  status: proposed
+  status: accepted
   rationale: 'A saved letter whose versions are removed can no longer be assigned to them; its PDF itself is not touched.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: QS-018-growth-of-database-and-template-versions
-  status: proposed
+  status: accepted
   rationale: 'The tests of stimulus (c) are the evidence that the protection conditions hold.'
-  reviewed: false
+  reviewed: true
 metadata_version: '1.0'
 ---
 [[r-012-cleanup-removes-template-data-still-needed]]
@@ -34,7 +34,8 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted on 2026-12-03 by the owner after the convergence of PRs #121, #122
+and #123 (issues #112 to #114), together with its outgoing relations.
 
 This risk was identified with AI assistance from the review of PR #122
 (xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]). No
@@ -84,7 +85,9 @@ saves, or versions with a missing image.
 
 === Decision or Acceptance
 
-Open. The owner decides with the acceptance of xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028].
+The owner accepted the risk on 2026-12-03 together with
+xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]. The
+mitigation is decided but not implemented yet (#6, #117).
 
 === Impact
 
@@ -107,4 +110,5 @@ include::generated/r-012-cleanup-removes-template-data-still-needed-traceability
 
 === Review Notes
 
-* Confirm likelihood, impact and the mitigation before accepting xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028].
+* The owner confirmed likelihood, impact and the mitigation on 2026-12-03.
+  Review the risk again when #117 implements the cleanup.

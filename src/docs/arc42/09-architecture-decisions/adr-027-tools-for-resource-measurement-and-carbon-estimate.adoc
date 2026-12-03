@@ -2,11 +2,11 @@
 id: ADR-027-tools-for-resource-measurement-and-carbon-estimate
 type: ADR
 title: 'Tools for resource measurement and the carbon estimate'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
 updated: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'Proposed: the backend measures CPU time and allocated bytes of the operation threads with ThreadMXBean and an observed peak heap by sampling in a dedicated JUnit task on Java 21; the browser measures with Playwright, headless Chromium and CDP; a model-based SCI estimate per letter life cycle uses Cloud Carbon Footprint coefficients, the UBA value for the German grid and Boavizta component data under owner-confirmed model assumptions; budgets and model parameters are JSON files on main, each expected metric is a gate or a report metric, and the baseline lives on the branch resource-baseline, renewed only by a separate publisher job after the aggregating gate of a run on main has succeeded.'
 derived_from:
 - type: external
@@ -36,54 +36,54 @@ tags:
 relations:
 - type: addresses
   target: QS-015-backend-resource-consumption
-  status: proposed
+  status: accepted
   rationale: 'Decides how CPU time and allocated bytes of the operation threads and the observed peak heap of preview, save and download are measured for the reference loads, single and 10 in parallel, with 5 repetitions.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-016-preview-resource-consumption-in-the-browser
-  status: proposed
+  status: accepted
   rationale: 'Decides Playwright with headless Chromium, the CDP metrics TaskDuration and JSHeapUsedSize (observed peak and retained) until Paged.js reports the end of pagination, and how page and frame targets are counted once.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-017-transferred-bytes
-  status: proposed
+  status: accepted
   rationale: 'Defines transferred bytes (headers and encoded bodies of requests and responses), measures the cold and the warm preview separately in the same Playwright run, and measures the bundle size on the built packages.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: QS-018-growth-of-database-and-template-versions
-  status: proposed
+  status: accepted
   rationale: 'Provides the result format, the baseline rules and the place of the budgets: bytes per snapshot as a gate metric, the physical database size per supported database as a report metric without a gate; how sizes are read from the database stays with #117.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-019-carbon-estimate-per-letter
-  status: proposed
+  status: accepted
   rationale: 'Specifies the model-based SCI estimate: formula, functional unit, system boundary, energy coefficients, grid intensity, embodied emissions with lifetime and allocation, the owner-confirmed model assumptions and the report.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: QS-014-download-time-and-memory
-  status: proposed
+  status: accepted
   rationale: 'QS-014 records the peak heap with JFR; this ADR defines the peak heap as an observed peak from sampling plus heap summaries at collections. QS-014 should use the same semantics.'
-  reviewed: false
+  reviewed: true
 - type: depends_on
   target: ADR-009-build-monorepo-und-versionen
-  status: proposed
+  status: accepted
   rationale: 'The backend measurement is a Gradle task from a convention plugin in gradle/build-logic and runs on Java 21, the baseline of ADR-009; the frontend measurement is part of the npm workspace.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: ADR-010-frontend-tests-mit-vitest
-  status: proposed
+  status: accepted
   rationale: 'Adds Playwright for the measurement in a real browser next to Vitest. Vitest stays the tool for unit and component tests and the coverage gate.'
-  reviewed: false
+  reviewed: true
 - type: depends_on
   target: ADR-014-isolation-der-vorschau-im-iframe
-  status: proposed
+  status: accepted
   rationale: 'The browser measurement covers the sandboxed iframe in which Paged.js paginates and ends when the iframe reports the end of pagination via postMessage.'
-  reviewed: false
+  reviewed: true
 - type: depends_on
   target: ADR-004-rendering-pipeline-fuer-vorschau-und-pdf
-  status: proposed
+  status: accepted
   rationale: 'What is measured is the pipeline of ADR-004: merging and openhtmltopdf in the JVM, Paged.js in the browser.'
-  reviewed: false
+  reviewed: true
 metadata_version: '1.0'
 ---
 [[adr-027-tools-for-resource-measurement-and-carbon-estimate]]
@@ -91,10 +91,8 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
-
-This ADR is AI-assisted and must not be treated as accepted architecture truth
-until reviewed and accepted by the accountable owner.
+Accepted on 2026-12-03 by the owner after the convergence of PRs #121, #122
+and #123 (issues #112 to #114), together with its outgoing relations.
 
 Drafted with AI assistance from issue #113 (epic #110) and the owner's review
 of PR #120. The owner's decisions from the clarification of 2026-12-03 are

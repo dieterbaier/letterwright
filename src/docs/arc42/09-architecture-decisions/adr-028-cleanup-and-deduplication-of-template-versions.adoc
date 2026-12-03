@@ -2,10 +2,10 @@
 id: ADR-028-cleanup-and-deduplication-of-template-versions
 type: ADR
 title: 'Which template versions may be removed, and how unchanged building blocks are stored only once'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'A superseded or withdrawn version of a letterhead or letter template is removed once its 90 days since eligibility have passed and no protection applies: no saved letter (including logically deleted ones) and no stored snapshot refers to it, and it is neither the active published version, the newest released version nor its direct predecessor. Foreign keys guard every reference, so under concurrency a version is rather kept than removed. Version numbers never get reused. Images are stored once per content hash and shared between versions.'
 derived_from:
 - type: external
@@ -28,49 +28,49 @@ tags:
 relations:
 - type: refines
   target: ADR-007-versionierung-und-unveraenderlichkeit
-  status: proposed
+  status: accepted
   rationale: 'ADR-007 keeps every version. This ADR specifies which superseded and withdrawn versions may be removed and how versions share unchanged images; stored letters and their PDFs stay untouched.'
-  reviewed: false
+  reviewed: true
 - type: refines
   target: ADR-022-eine-veroeffentlichte-version-je-vorlage
-  status: proposed
+  status: accepted
   rationale: 'ADR-022 keeps superseded and withdrawn versions unchanged. They stay unchanged, but once no protection applies they may be removed.'
-  reviewed: false
+  reviewed: true
 - type: refines
   target: ADR-018-ddd-rollen-und-selbstvalidierung-im-fachmodell
-  status: proposed
+  status: accepted
   rationale: 'ADR-018 lets the aggregate secure version numbers from 1 without gaps. This ADR replaces that invariant explicitly: numbers are unique and strictly ascending up to a high-water mark per template and never reused; gaps arise only from the cleanup.'
-  reviewed: false
+  reviewed: true
 - type: depends_on
   target: ADR-006-datenbankagnostische-persistenz
-  status: proposed
+  status: accepted
   rationale: 'Foreign keys, the shared image table and the conditional removal are defined in the portable Liquibase changelog and work on PostgreSQL and MariaDB/MySQL.'
-  reviewed: false
+  reviewed: true
 - type: depends_on
   target: ADR-021-hoechstens-ein-schreiben-je-snapshot
-  status: proposed
+  status: accepted
   rationale: 'Open and consumed snapshots protect their versions as long as they are stored; the conditional removal follows the conditional delete of ADR-021.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-018-growth-of-database-and-template-versions
-  status: proposed
+  status: accepted
   rationale: 'Sets the protection rules for stimulus (c) and the storage form and bound for stimulus (a).'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: QS-008-unveraenderliche-schreiben
-  status: proposed
+  status: accepted
   rationale: 'The cleanup never touches a saved letter, its PDF or a version it refers to; foreign keys make a removal of such a version fail rather than succeed.'
-  reviewed: false
+  reviewed: true
 - type: introduces_risk
   target: R-012-cleanup-removes-template-data-still-needed
-  status: proposed
+  status: accepted
   rationale: 'Removing versions and shared images can, through a defect or a race, remove data that a letter, a snapshot or another version still needs.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: R-006-unterschiede-der-datenbanken-bei-blobs
-  status: proposed
+  status: accepted
   rationale: 'Images become BLOBs of their own that several versions share; size limits and streaming of the BLOB types apply to them.'
-  reviewed: false
+  reviewed: true
 metadata_version: '1.0'
 ---
 [[adr-028-cleanup-and-deduplication-of-template-versions]]
@@ -78,7 +78,8 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted on 2026-12-03 by the owner after the convergence of PRs #121, #122
+and #123 (issues #112 to #114), together with its outgoing relations.
 
 Drafted with AI assistance for issue #112 (epic #110). It records the owner's
 decisions from the review of PR #120 and his direction from the review of
@@ -87,9 +88,8 @@ newest released version even when withdrawn, count logically deleted letters
 until their physical deletion, let stored snapshots protect their versions,
 no host veto, 90 days from superseded or withdrawn, removal only once no
 protection applies. The rules on integrity, numbering and operation were added
-in response to the review findings of PR #122; they are recommendations of the
-review, not yet owner decisions. The ADR counts as accepted only after the
-owner's acceptance.
+in response to the review findings of PR #122; the owner accepted them with
+the ADR.
 
 === Decision
 
@@ -444,8 +444,9 @@ s| Sum s| +2 s| +2 s| -1 s| 0
 
 * #6: the JDBC schema with foreign keys, image table and high-water mark.
 * #117: implement the cleanup and the tests listed above, and measure QS-018.
-* After acceptance: show removal in the state diagram of the template version
-  in the cross-cutting concepts, and adjust the invariant in ADR-018.
+* Done on 2026-12-03: the state diagram of the template version in the
+  cross-cutting concepts shows the removal, and ADR-018 points to the
+  replacement of its invariant.
 
 === Impact
 

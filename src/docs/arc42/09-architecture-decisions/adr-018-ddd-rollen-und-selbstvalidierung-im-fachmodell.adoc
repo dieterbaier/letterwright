@@ -46,12 +46,12 @@ PR #57: jMolecules annotations, the version as part of the template, equality
 by identity, and empty content only in the draft. The ADR was worded with AI
 assistance; the owner accepted it in the review of PR #57.
 
-Pending change (2026-12-03): the proposed
+Pending change (2026-12-03): the accepted
 xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] replaces
 the invariant "the numbers run from 1 without gaps" by a high-water mark per
 template: numbers are unique, strictly ascending and never reused; gaps arise
 only from the cleanup of versions. The invariant below stays in force until
-ADR-028 is accepted and implemented (#6, #117).
+ADR-028 is implemented (#6, #117).
 
 === Decision
 

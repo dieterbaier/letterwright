@@ -2,11 +2,11 @@
 id: QS-017-transferred-bytes
 type: QualityScenario
 title: 'Transferred bytes of the preview and size of the frontend bundle'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
 updated: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'A repeated preview in the same session transfers only the changed content, and the bytes and the bundle size stay within the baseline and the absolute budget.'
 derived_from:
 - type: external
@@ -24,18 +24,19 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted on 2026-12-03 by the owner after the convergence of PRs #121, #122
+and #123 (issues #112 to #114) as a target description. The absolute budgets
+are confirmed separately after the first reference run (issue #119).
 
 Back to review on 2026-12-03: after the review of PR #123, the transferred
 bytes include headers and are measured for the cold and the warm preview
 separately, a revalidation counts as a request, and baseline and accepted
 regression follow the rules of
 xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] and
-xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]. These changes need the owner's review.
+xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]. The owner accepted these changes on 2026-12-03.
 
 Reviewed by the owner as a target description in PR #120 on 2026-12-03
-(issue #111). The scenario is accepted after the first reference run and the
-owner's confirmation of the absolute budgets (issue #119).
+(issue #111).
 
 Drafted with AI assistance from the clarification with the owner on
 2026-12-03 (xref:quality-goals[QG-006], epic #110). The tolerances of the

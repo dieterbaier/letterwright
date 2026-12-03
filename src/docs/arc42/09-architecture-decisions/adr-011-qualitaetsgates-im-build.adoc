@@ -50,6 +50,12 @@ Accepted on 2026-11-18.
 This ADR was created with AI assistance. The owner accepted it when reviewing
 Epic #4 (issue #37), together with its outgoing relations.
 
+Refined on 2026-12-03 by
+xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]: the build
+gets a resource gate and a path filter. ADR-029 revises only the sentence "A
+filter by changed paths does not pay off at about one minute of run time per
+job."; all other gates of this ADR keep their wording.
+
 === Decision
 
 We use a **GitHub Actions pipeline** that fails on every pull request

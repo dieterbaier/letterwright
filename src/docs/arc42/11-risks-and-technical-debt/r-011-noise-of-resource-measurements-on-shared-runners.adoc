@@ -2,10 +2,10 @@
 id: R-011-noise-of-resource-measurements-on-shared-runners
 type: Risk
 title: 'Noise of resource measurements on shared runners'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'Resource measurements on shared GitHub-hosted runners can vary between runs by more than the tolerances of the regression gate, so that unchanged code fails or real regressions pass. Repeatability is proven before the gate becomes productive; a controlled A/B measurement against the merge base is a diagnostic and an explicitly ruled escalation, not a silent replacement of the baseline.'
 derived_from:
 - type: external
@@ -19,24 +19,24 @@ tags:
 relations:
 - type: depends_on
   target: ADR-027-tools-for-resource-measurement-and-carbon-estimate
-  status: proposed
+  status: accepted
   rationale: 'The risk exists because the proxies are measured on shared runners and compared with a baseline from earlier runs on main.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: QS-015-backend-resource-consumption
-  status: proposed
+  status: accepted
   rationale: 'CPU time (+15 %) and peak heap (+10 %) of the backend are the values most exposed to differences between runners.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: QS-016-preview-resource-consumption-in-the-browser
-  status: proposed
+  status: accepted
   rationale: 'TaskDuration and the JavaScript heap in headless Chromium vary with CPU and scheduling of the runner.'
-  reviewed: false
+  reviewed: true
 - type: affects
   target: QS-017-transferred-bytes
-  status: proposed
+  status: accepted
   rationale: 'Transferred bytes and bundle size are almost deterministic; the risk is low but not zero, for example through compression or timing of requests.'
-  reviewed: false
+  reviewed: true
 metadata_version: '1.0'
 ---
 [[r-011-noise-of-resource-measurements-on-shared-runners]]
@@ -44,13 +44,13 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted on 2026-12-03 by the owner after the convergence of PRs #121, #122
+and #123 (issues #112 to #114), together with its outgoing relations.
 
 This risk was identified with AI assistance in the architecture reviews of
 PR #121 (gate, xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]) and PR #123
 (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]).
-It is shared by both decisions. It must not be treated as accepted until the
-owner has reviewed it.
+It is shared by both decisions.
 
 === Risk Statement
 
@@ -108,7 +108,11 @@ or to real regressions that pass, and in the end to a gate that nobody trusts.
 
 === Decision or Acceptance
 
-Not decided. The owner reviews the risk together with xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] and xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029].
+The owner accepted the risk on 2026-12-03 together with
+xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] and
+xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]. It is
+mitigated, not removed: the gate becomes binding only after the proof of
+repeatability (#119).
 
 === Impact
 

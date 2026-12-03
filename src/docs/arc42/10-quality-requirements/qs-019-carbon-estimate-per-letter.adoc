@@ -2,11 +2,11 @@
 id: QS-019-carbon-estimate-per-letter
 type: QualityScenario
 title: 'Carbon estimate per letter'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
 updated: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'Every run on main reports the estimated carbon emissions of the life cycle of one letter, the PDF size and the runner minutes, without a gate.'
 derived_from:
 - type: external
@@ -24,7 +24,8 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted again on 2026-12-03 by the owner after the convergence of PRs #121,
+#122 and #123 (issues #112 to #114).
 
 Accepted on 2026-12-03 by the owner after the review of PR #120
 (issue #111). Back to review on 2026-12-03: after the review of PR #123, the
@@ -33,7 +34,7 @@ xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027].
 The scenario now states that the SCI is a model-based estimate with a system
 boundary, includes the clerk's reference laptop, lists the model assumptions
 confirmed by the owner on 2026-12-03 and answers where the report is kept.
-These changes need the owner's review before the scenario is accepted again.
+The owner accepted these changes on 2026-12-03.
 
 Drafted with AI assistance from the clarification with the owner on
 2026-12-03 (xref:quality-goals[QG-006], epic #110). The functional unit, the
