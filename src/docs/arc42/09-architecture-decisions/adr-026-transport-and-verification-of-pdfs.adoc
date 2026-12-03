@@ -111,11 +111,15 @@ memory, bounded by their known size, before delivery (option 2):
 * *No upper limit at saving:* The library does not reject a PDF because of its
   size. A host that needs a limit enforces it as its own policy. When reading,
   the library checks against the size recorded at saving.
-* *One copy:* An immutable internal value type (working name `Pdf`) holds the
-  checked bytes, knows its checksum and size, and hands its content out as a
-  stream or writes it to an output stream, never as an array. It replaces
-  `byte[]` in `ReadOutcome.Found` and `DownloadResult.Delivered`. The bytes are
-  copied once, when they are read; the checksum is computed once.
+* *One copy:* An immutable internal value type `Pdf` (glossary: checked PDF)
+  holds the checked bytes, knows its checksum and size, and hands its content
+  out as a stream or writes it to an output stream, never as an array, also not
+  through `InputStream.transferTo`. `ReadOutcome.Found` carries the stream of
+  the storage. The core reads and closes it, checks size and SHA-256 and, if
+  both match, creates the `Pdf` for `DownloadResult.Delivered`, where it
+  replaces `byte[]`. The core reads through a small separate buffer and copies
+  the bytes once into the `Pdf`, so the storage never gets hold of its array;
+  the checksum is computed once, while reading.
 * *Delivery:* The inbound HTTP adapter writes the checked bytes with
   `Content-Length`. If it sends the PDF as an unchanged representation, without
   a content coding, it also sends the already checked SHA-256 as
@@ -263,9 +267,9 @@ SPI open for option 3, should larger PDFs ever require it.
 * #91: SPI types for storing and loading with streams and size; the host
   contract test covers closing the stream and a storage that delivers more or
   fewer bytes.
-* A follow-up issue introduces the value type `Pdf` in place of `byte[]` in
-  `ReadOutcome.Found` and `DownloadResult.Delivered`, and checks size and
-  checksum while reading. It belongs before or into #91.
+* #98 introduces the value type `Pdf` in place of `byte[]` in
+  `DownloadResult.Delivered`, a stream in `ReadOutcome.Found`, and checks size
+  and checksum while reading. It belongs before or into #91.
 * #6: column for the size; the database store also reads and writes through
   streams (R-006).
 * The download in `adapter-web` sends `Repr-Digest`; a test checks the header
@@ -316,5 +320,9 @@ include::generated/adr-026-transport-and-verification-of-pdfs-traceability.adoc[
   2026-12-02 and asked for two clarifications, incorporated above: the stored
   size bounds the buffer per download, not the heap as a whole; and the
   ownership of the stream passed to `store`.
+* In the review of PR #99 on 2026-12-03 the owner clarified “One copy”:
+  `ReadOutcome.Found` carries the stream of the storage, and the core creates
+  the `Pdf` only after the check. Neither the storage nor a target of the
+  content gets hold of the internal array.
 * QS-014 and the change to QS-012 are new in the same pull request; their
   values are proposed and still need the owner's review.
