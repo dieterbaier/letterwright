@@ -7,7 +7,7 @@ owner: 'Architecture'
 created: '2026-12-03'
 updated: '2026-12-03'
 reviewed: false
-summary: 'Proposed: the backend measures CPU time and allocated bytes of the operation threads with ThreadMXBean and an observed peak heap by sampling in a dedicated JUnit task on Java 21; the browser measures with Playwright, headless Chromium and CDP; a model-based SCI estimate per letter life cycle uses Cloud Carbon Footprint coefficients, the UBA value for the German grid and Boavizta component data under owner-confirmed model assumptions; budgets and model parameters are JSON files on main, the baseline lives on the branch resource-baseline and is renewed only by a complete, successful, comparable run on main within all budgets.'
+summary: 'Proposed: the backend measures CPU time and allocated bytes of the operation threads with ThreadMXBean and an observed peak heap by sampling in a dedicated JUnit task on Java 21; the browser measures with Playwright, headless Chromium and CDP; a model-based SCI estimate per letter life cycle uses Cloud Carbon Footprint coefficients, the UBA value for the German grid and Boavizta component data under owner-confirmed model assumptions; budgets and model parameters are JSON files on main, each expected metric is a gate or a report metric, and the baseline lives on the branch resource-baseline, renewed only by a separate publisher job after the aggregating gate of a run on main has succeeded.'
 derived_from:
 - type: external
   description: 'Issue #113: ADR for the tools of resource measurement and the SCI estimate'
@@ -24,6 +24,9 @@ derived_from:
 - type: external
   description: 'Architecture review and owner decisions on PR #121 (2026-12-03): baseline only from a complete run on main, a run on main over budget fails and keeps the baseline, noise as a shared risk'
   uri: https://github.com/dieterbaier/letterwright/pull/121
+- type: external
+  description: 'Second convergence check on PR #123 and PR #121 and owner decision from PR #122 (2026-12-03): publisher after the gate, pull request side of bootstrap and rebaselining in ADR-029, physical database size as a report metric without a gate'
+  uri: https://github.com/dieterbaier/letterwright/pull/122
 tags:
 - decision
 - sustainability
@@ -49,7 +52,7 @@ relations:
 - type: affects
   target: QS-018-growth-of-database-and-template-versions
   status: proposed
-  rationale: 'Provides the result format, the baseline rules and the place of the budgets for the snapshot bytes; how table sizes are read from the database stays with #117.'
+  rationale: 'Provides the result format, the baseline rules and the place of the budgets: bytes per snapshot as a gate metric, the physical database size per supported database as a report metric without a gate; how sizes are read from the database stays with #117.'
   reviewed: false
 - type: addresses
   target: QS-019-carbon-estimate-per-letter
@@ -119,10 +122,19 @@ owner's binding decisions in the same pull request and in PR #121:
   baseline. Details that the owner has not stated himself are marked as
   proposals below; Node 24 is a proposal of the reviewer.
 
+Consolidated on 2026-12-03 after the second convergence check of PR #123 and
+PR #121: the baseline is published by a separate job after the aggregating
+gate, gate metrics and report metrics are distinguished, and the rules of the
+pull request side for bootstrap and rebaselining are referenced in ADR-029.
+Owner decision from PR #122 (2026-12-03): the physical size of the database is
+a report metric without a gate; a budget or gate is decided later in #117
+and #119, while the bytes per snapshot stay gated at +3 %.
+
 The gate itself, that is how the measured values are compared with baseline
 and budget, the label `accepted-regression` and the path filter, is decided in
-ADR-029 with issue #114. ADR-029 refers to this ADR for the storage and the
-semantics of the baseline, which this ADR owns.
+ADR-029 with issue #114. This ADR owns the storage and the semantics of the
+baseline and the side of `main`; ADR-029 owns the side of the pull request
+and refers to this ADR.
 
 === Decision
 
@@ -151,9 +163,11 @@ We propose:
 * *Baseline and budgets (option S2):* budgets, expected metrics and model
   parameters are JSON files on `main` under `src/quality/resources/` and
   change only through a pull request. The baseline lives on the branch
-  `resource-baseline` of the same repository. Only a complete, successful,
-  comparable run on `main` within all budgets renews it, and an older
-  revision never overwrites a newer one.
+  `resource-baseline` of the same repository. Only a separate job
+  `baseline-publish` renews it, after the aggregating `gate` of a run on
+  `main` has succeeded; an older revision never overwrites a newer one.
+  Every expected metric is either a gate metric or a report metric, and a
+  missing expected value of either kind fails.
 
 The sections below give the details.
 
@@ -395,64 +409,97 @@ documentation describes method and limits; it does not publish every run.
 
 ==== Baseline and budgets
 
-This section is the single place for storage and semantics of the baseline.
-ADR-029 decides the gate and refers to it.
+This section is the single place for storage and semantics of the baseline
+and for the side of `main`. ADR-029 decides the gate of a pull request and
+refers to this section; the rules of the pull request side are summarized
+below as a reference to ADR-029.
 
 * *Format:* JSON with a JSON schema next to each file. Every measured value is
   one record with scenario, operation, reference load, parallelism, metric,
   unit, the 5 values and the median. The baseline also records its context:
   commit of `main`, run ID, date, runner image, CPU model, and the
   comparability key (see below).
-* *Files on `main`,* changed only through a pull request, under
+* *Files on `main`,* reviewed and changed only through a pull request, under
   `src/quality/resources/`:
-** `budgets.json`: every expected metric with its absolute budget, `null`
-   until the owner sets the budgets after the first reference run (#119);
+** `budgets.json`: the list of expected metrics. Each metric has a kind,
+   `gate` or `report`, and gate metrics have an absolute budget, `null` until
+   the owner sets the budgets after the first reference run (#119);
+** the comparability key of the measurement (see below);
 ** `sci-model.json`: the parameters of the carbon estimate.
+* *Gate metrics and report metrics:* gate metrics are compared with baseline
+  and budget (ADR-029): the proxies of QS-015 to QS-017 and the bytes per
+  snapshot of QS-018 (+3 %). Report metrics are measured, kept in the
+  baseline and shown in the trend, without a tolerance and without a budget:
+  the physical size of the database (pages, indexes, LOB and free space) per
+  supported database and reference stimulus of QS-018 (owner decision,
+  2026-12-03; a budget or gate is decided later in #117 and #119), the SCI
+  and its parts, the runner minutes, and the CPU time and allocation of the
+  JVM outside the operation threads (GC, JIT, other workers). A missing
+  expected value fails closed for both kinds; a missing report metric is a
+  measurement error as well.
+* *Expected metrics and comparability key are reviewed:* shrinking the list,
+  redefining or dropping a metric, or changing the key is a deliberate
+  rebaselining and possible only through a reviewed pull request, never
+  silently and never to turn a regression or a missing measurement green.
 * *Files on the branch `resource-baseline`,* which holds nothing else:
-  `baseline.json` and `sci.json`. Only the measurement job of a run on `main`
-  writes them, with `contents: write` for that job alone.
-* *When the baseline is renewed:* only by a run on `main` that is
-** complete: every expected metric of `budgets.json` has a value;
-** successful: all measurement jobs passed without errors;
-** comparable: its comparability key equals the one of the baseline, or the
-   rebaselining rule applies;
-** within all budgets.
-* *No older revision over a newer one:* the job writes only if the commit of
-  the run descends from the commit of the current baseline
-  (`git merge-base --is-ancestor`). Writes run in one concurrency group
-  without cancellation and are pushed as a fast-forward of the branch; if the
-  push is rejected, the job fetches the branch and checks again.
-* *Over budget on `main`:* the run fails, alerts visibly through the failed
-  check on `main` and the job summary, which names the metrics, and leaves the
-  baseline unchanged. Budgets are never raised automatically; a budget
-  changes only through a pull request (owner decision, 2026-12-03).
-* *Initialization:* as long as the branch has no baseline, the first
-  complete, successful run on `main` within the budgets writes it. Until then
-  a pull request cannot be compared with a baseline; ADR-029 decides how the
-  gate reports that. The measurements of the pull request must still be
-  complete.
-* *New and missing metrics:* the expected metrics are those of
-  `budgets.json`. An expected metric without a value is a failure, in a pull
-  request as on `main`; a missing expected value never passes. A metric that
-  is new in `budgets.json` and not yet in the baseline is reported as new
-  without a comparison and enters the baseline with the next renewal. A
-  metric removed from `budgets.json` leaves the baseline with the next
-  renewal.
+  `baseline.json` and `sci.json`.
+* *Jobs in `build.yml`* (names from ADR-029): `changes`, `backend`,
+  `frontend`, `resources` (measures, without write permission),
+  `resource-verdict`, `gate` (aggregates) and `baseline-publish`.
+* *Publisher:* the job `baseline-publish` runs only on `main`, with
+  `needs: gate`, and only if `gate` succeeded. It is the only job with
+  `contents: write`. It takes the result artifact of the run and writes
+  `resource-baseline`. A failed or cancelled verdict, a failed gate or a
+  missing artifact leave the baseline unchanged. The measuring job itself
+  never writes.
+* *No older revision over a newer one:* the publisher writes only if the
+  commit of the run descends from the commit of the current baseline and
+  differs from it (`git merge-base --is-ancestor`, compare and swap on the
+  branch head). If the commit of the run equals the commit of the baseline,
+  it does not write, so a repeated or older run never overwrites. Writes run
+  in one concurrency group without cancellation and are pushed only as a
+  fast-forward; if the push is rejected, the publisher fetches the branch and
+  checks again.
+* *Over budget on `main`:* the verdict fails, so `gate` fails and
+  `baseline-publish` does not run; the baseline stays unchanged. The alert is
+  the red check on `main` and a job summary that names the metrics, their
+  values and budgets; no issue is opened automatically (reviewer
+  recommendation). Budgets are never raised automatically; a budget changes
+  only through a pull request (owner decision, 2026-12-03).
+* *Initialization on `main`:* as long as the branch has no baseline, the
+  first run on `main` whose `gate` succeeds publishes it.
+* *New metrics:* a metric that is new in `budgets.json` and not yet in the
+  baseline has no regression comparison and enters the baseline with the
+  next publication. A metric removed from `budgets.json` through a reviewed
+  pull request leaves the baseline with the next publication.
 * *Comparability key:* version of the measurement harness and of the result
   schema, Java version and JVM options of the task, Node version, Playwright
   and Chromium version, and the checksums of the reference loads. Runner
   image and CPU model are recorded but are not part of the key; their effect
   is the noise of R-011. The model version of the SCI is not part of the key
   for the proxies.
-* *Rebaselining:* only through a reviewed pull request that changes the
-  comparability key on purpose, for example a new pinned version, and says so.
-  After its merge, the next complete, successful run on `main` within the
-  budgets writes a new baseline marked as rebaselined with the reason; the
-  previous one stays in the history of the branch. A run on `main` whose key
-  differs without such a change fails as not comparable and leaves the
-  baseline unchanged.
-* *Pull requests* read the baseline from the branch and keep their own result
-  as a workflow artifact. How the comparison decides is part of ADR-029.
+* *Rebaselining on `main`:* after the merge of a deliberate rebaselining, the
+  first run on `main` whose `gate` succeeds publishes the baseline under the
+  new key, marked as rebaselined with the reason; the previous one stays in
+  the history of the branch. A run on `main` whose key differs from the key
+  in the reviewed files fails closed and leaves the baseline unchanged.
+* *Pull request side (decided in ADR-029):*
+** *Bootstrap:* without a baseline on `resource-baseline`, a pull request
+   needs a complete, valid measurement; budgets are checked as far as they
+   are set; the verdict states visibly “no regression comparison” and passes
+   otherwise.
+** *Deliberate rebaselining:* a pull request that changes the comparability
+   key or metric definitions in the reviewed files gets no regression
+   comparison for the affected metrics, stated visibly and never faked;
+   budgets are checked; it needs the owner's explicit approval as a
+   structured pull request comment for the head commit that names the
+   affected metrics and the reason, in the same form as for
+   `accepted-regression`. After the merge, `main` publishes under the new
+   key, so a new measuring context never waits for itself.
+** *Unexpected mismatch:* a different key or a missing expected value
+   without such a declared change fails closed.
+** Pull requests read the baseline from the branch and keep their own
+   result as a workflow artifact.
 
 ==== Noise on shared runners
 
@@ -732,26 +779,38 @@ replace them.
   missed.
 * The estimate depends on many model assumptions. It is suitable for trends,
   not for absolute statements, as QS-019 states.
-* One more branch with write access for the workflow; a version update of the
-  measuring platform needs a deliberate rebaselining.
+* One more branch and one job with write access; a version update of the
+  measuring platform needs a deliberate rebaselining with the owner's
+  approval.
 
 ==== Neutral or Follow-Up
 
+The remaining questions are decided in the implementation issues. The
+starting values named here are recommendations of the review, not owner
+decisions:
+
 * #115: module, convention plugin and task `measureResources` for QS-015,
-  including the sampling error of the peak heap; needs the rendering
-  pipeline (#7).
+  including the sampling error of the peak heap, with 10 ms as the starting
+  interval; it also brings the semantics of the observed peak heap into
+  QS-014. Needs the rendering pipeline (#7).
 * #116: Playwright package for QS-016 and QS-017, including the test with an
-  out-of-process iframe.
-* #117: sizes of the tables for QS-018 in the result format of this ADR.
-* #118: `sci-model.json` with the confirmed assumptions, the missing values
-  of laptop and server with sources, the CCF coefficients and the UBA value at
-  pinned versions, the sensitivity variants, the report, and runner minutes
-  from the jobs of the run via the GitHub API.
-* #114 (ADR-029): the gate compares with baseline and budgets according to
-  the rules above and refers to this ADR.
-* #119: first reference run, proof of repeatability (R-011), budgets in
-  `budgets.json`.
-* QS-014 should use the same semantics of the observed peak heap.
+  out-of-process iframe and the sampling interval of the JavaScript heap,
+  starting with 10 ms.
+* #117: bytes per snapshot (gate metric) and the physical size of the
+  database per supported database and reference stimulus (report metric) for
+  QS-018, in the result format of this ADR.
+* #118: `sci-model.json` with the confirmed assumptions; letters per session
+  _n_; the values of reference laptop and reference server with sources; the
+  CCF coefficients and the UBA value at pinned versions; the sensitivity
+  variants; the report; and runner minutes from the jobs of the run via the
+  GitHub API.
+* #114 (ADR-029): the gate of the pull request, including bootstrap,
+  deliberate rebaselining and the jobs `changes`, `resource-verdict` and
+  `gate`, according to the rules above.
+* #119: first reference run; proof of repeatability (R-011) with 10 runs of
+  unchanged code whose medians stay within half the tolerance as the starting
+  criterion; budgets in `budgets.json`; a decision about a budget or gate for
+  the physical database size.
 * The directory `src/quality/` extends the layout of ADR-009 under `src/`.
 
 === Impact
@@ -785,22 +844,20 @@ include::generated/adr-027-tools-for-resource-measurement-and-carbon-estimate-tr
 
 === Open Questions
 
-* *Sampling interval:* 10 ms for heap and JavaScript heap as a starting value;
-  #115 and #116 confirm it with the measured sampling error.
-* *Letters per session* _n_ for the amortization of the cold start: value set
-  in #118, confirmed by the owner.
-* *Repeatability criterion* of R-011, for example that the medians of 10 runs
-  of unchanged code stay within half the tolerance: to be confirmed in #119.
-* *Alert on `main`:* is the failed check with the job summary enough, or
-  should the workflow also open or update an issue?
+* None for this decision. The remaining values are decided in the
+  implementation issues, see Neutral or Follow-Up: sampling interval (#115,
+  #116), letters per session and the data of laptop and server (#118), the
+  repeatability criterion (#119), the semantics of QS-014 (#115).
 
 === Review Notes
 
 * Confirm B2, F1, M2, S2 and the JSON format, which the owner wants to follow
   in principle.
-* Node 24, the UBA value with upstream chains, the 10 ms interval and the
-  repeatability criterion are proposals of the review or of this draft, not
-  owner decisions.
+* Node 24, the UBA value with upstream chains, the 10 ms interval, the
+  repeatability criterion and the alert without an automatic issue are
+  recommendations of the review, not owner decisions.
+* The protocol of the jobs, the publisher and the pull request side are
+  worded identically in ADR-029 (#114).
 * The initial coefficients are quoted from the CCF methodology and must be
   checked against the pinned version in #118.
 * The relation from ADR-029 to this ADR is added with issue #114.
