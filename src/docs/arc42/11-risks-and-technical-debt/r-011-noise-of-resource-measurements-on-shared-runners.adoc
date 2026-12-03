@@ -90,9 +90,11 @@ or to real regressions that pass, and in the end to a gate that nobody trusts.
   runner.
 * *Proof of repeatability before the gate is productive:* #115, #116 and
   #119 run unchanged code several times on different days and show that the
-  medians of each metric stay within the tolerance; the proposed criterion is
-  half the tolerance over 10 runs, confirmed by the owner. A metric that does
-  not meet the criterion is reported but not gated until it does.
+  medians of each metric stay within the tolerance. The starting criterion,
+  a recommendation of the review and not an owner decision, is 10 runs of
+  unchanged code whose medians stay within half the tolerance; #119 decides
+  it. A metric that does not meet the criterion is reported but not gated
+  until it does.
 * *Historic baseline stays primary:* the baseline of `main` on the branch
   `resource-baseline` (ADR-027) remains the reference of the gate.
 * *Controlled A/B measurement as escalation:* where variance is proven for a
@@ -125,10 +127,9 @@ include::generated/r-011-noise-of-resource-measurements-on-shared-runners-tracea
 
 === Open Questions
 
-* Which repeatability criterion applies per metric, and how many runs prove
-  it (#119)?
-* Under which conditions does ADR-029 allow the A/B measurement to decide a
-  metric?
+* None for the risk itself. The repeatability criterion per metric is decided
+  in #119; the conditions under which the A/B measurement may decide a metric
+  belong to ADR-029.
 
 === Review Notes
 
