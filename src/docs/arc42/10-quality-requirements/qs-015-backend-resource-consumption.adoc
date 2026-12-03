@@ -5,7 +5,8 @@ title: 'Resource consumption of the backend per operation'
 status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: true
+updated: '2026-12-03'
+reviewed: false
 summary: 'Preview, save and download of the reference letters stay within the CPU time, allocation and heap of the baseline and the absolute budget.'
 derived_from:
 - type: external
@@ -24,6 +25,12 @@ metadata_version: '1.0'
 === Status
 
 Proposed.
+
+Back to review on 2026-12-03: after the review of PR #123, the measurement
+follows xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027].
+The peak heap is now an observed peak from sampling, CPU time and allocated
+bytes cover the operation threads, and baseline and accepted regression follow
+the rules of ADR-027 and ADR-029. These changes need the owner's review.
 
 Reviewed by the owner as a target description in PR #120 on 2026-12-03
 (issue #111). The scenario is accepted after the first reference run and the
@@ -46,8 +53,8 @@ regression gate applies.
 | Stimulus | Changes backend code in a pull request.
 | Environment | Build pipeline. Reference loads, each measured on its own: the two-page letter of xref:qs-012-erzeugungsdauer[QS-012], the worst-case letter (see below), and downloads of PDFs of 200 KB and 2 MB as in xref:qs-014-download-time-and-memory[QS-014]. Each load runs as a single operation and as 10 operations started at the same time.
 | Artifact | Merging, PDF renderer, saving and download in the host's JVM, with the reference DMS of QS-014.
-| Response | The pipeline measures per operation and load the allocated bytes, the CPU time of the threads involved and the peak heap, and compares them with the baseline and the budget.
-| Response Measure | Against the baseline of `main`: allocated bytes at most +3 %, peak heap at most +10 %, CPU time at most +15 % on the median of 5 repetitions. Otherwise the pull request fails. Absolute budget per value: open, see status.
+| Response | The pipeline measures per operation and load the allocated bytes and the CPU time of the operation threads and the observed peak heap, and compares them with the baseline and the budget.
+| Response Measure | Against the baseline of `main`: allocated bytes at most +3 %, observed peak heap at most +10 %, CPU time at most +15 % on the median of 5 repetitions. Otherwise the pull request fails. Absolute budget per value: open, see status.
 |===
 
 === Rationale
@@ -68,19 +75,36 @@ has priority as long as the memory stays within its budget (owner,
 * *Worst-case letter:* 10 pages, a table across a page break, 3 font families
   with their styles, 2 raster images of about 500 KB each (logo and
   signature), a list of enclosures.
-* *Allocated bytes and CPU time:* per thread of the operation, measured in the
-  same JVM. The tool is decided in issue #113.
-* *Peak heap:* maximum used heap during the operation minus the baseline of the
-  idle instance, as in QS-014.
+* *Tool:* a dedicated JUnit task in the Gradle build on Java 21
+  (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]).
+* *Allocated bytes and CPU time:* the sum over the operation threads, read
+  from `ThreadMXBean` in the same JVM. They are proxies for the work of these
+  threads, not for the whole JVM. CPU time and allocation of the whole JVM
+  outside the operation threads (GC, JIT, other workers) are reported
+  separately, without a gate. A value the JVM does not support is a
+  measurement error, never 0.
+* *Observed peak heap:* the highest used heap during the load, sampled at a
+  fixed interval and before each collection, minus the used heap of the idle
+  instance. A peak between two samples can be missed; #115 measures this
+  error. For 10 parallel operations it is the peak of the whole load, not the
+  sum of single peaks.
+* *Duration:* the wall-clock duration of each operation is recorded for the
+  carbon estimate of xref:qs-019-carbon-estimate-per-letter[QS-019], without a
+  gate.
 * *Repetitions:* 5 per load; the gate uses the median.
 
-* *Baseline:* the values of the last run on `main`, kept as a file in the
-  repository. A run on `main` renews it.
+* *Baseline:* the values of the last complete and successful run on `main`,
+  kept on the branch `resource-baseline` (ADR-027). A run on `main` that
+  exceeds a budget fails, alerts visibly and leaves the baseline unchanged.
+  A missing expected value never passes.
 * *When:* in a pull request when backend or frontend code changes, on `main`
   always.
-* *Accepted regression:* only the owner sets the label `accepted-regression`.
-  The pull request names the higher-ranked quality goal that justifies the
-  regression. After the merge, the baseline follows.
+* *Accepted regression:* the label `accepted-regression`, set by the owner or
+  by an agent after the owner's explicit approval for this pull request. The
+  approval names the head commit, the affected metrics and a reason that
+  refers to a higher-ranked quality goal; a new commit voids it. The label
+  lifts neither technical failures nor missing values. After the merge, the
+  baseline follows (ADR-029).
 
 === Assumptions
 

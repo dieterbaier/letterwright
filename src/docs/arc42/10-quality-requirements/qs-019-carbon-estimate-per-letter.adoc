@@ -2,10 +2,11 @@
 id: QS-019-carbon-estimate-per-letter
 type: QualityScenario
 title: 'Carbon estimate per letter'
-status: accepted
+status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: true
+updated: '2026-12-03'
+reviewed: false
 summary: 'Every run on main reports the estimated carbon emissions of the life cycle of one letter, the PDF size and the runner minutes, without a gate.'
 derived_from:
 - type: external
@@ -23,8 +24,16 @@ metadata_version: '1.0'
 
 === Status
 
+Proposed.
+
 Accepted on 2026-12-03 by the owner after the review of PR #120
-(issue #111). The calculation is specified in issue #113.
+(issue #111). Back to review on 2026-12-03: after the review of PR #123, the
+calculation is specified in
+xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027].
+The scenario now states that the SCI is a model-based estimate with a system
+boundary, includes the clerk's reference laptop, lists the model assumptions
+confirmed by the owner on 2026-12-03 and answers where the report is kept.
+These changes need the owner's review before the scenario is accepted again.
 
 Drafted with AI assistance from the clarification with the owner on
 2026-12-03 (xref:quality-goals[QG-006], epic #110). The functional unit, the
@@ -41,7 +50,7 @@ reviewed the retention period and the scope of the estimate in PR #120.
 | Stimulus | A run of the pipeline on `main` completes.
 | Environment | Build pipeline with the measurements of xref:qs-015-backend-resource-consumption[QS-015], xref:qs-016-preview-resource-consumption-in-the-browser[QS-016] and xref:qs-017-transferred-bytes[QS-017].
 | Artifact | Report of the pipeline.
-| Response | The report shows the SCI per letter life cycle, its parts, the PDF size of the reference letters and the runner minutes of the run, and the change against the previous run on `main`.
+| Response | The report shows the SCI per letter life cycle, or the operational SCI while the embodied emissions are not included with confirmed parameters, its parts, the model version, the PDF size of the reference letters and the runner minutes of the run, and the change against the previous run on `main`.
 | Response Measure | The report is present for 100 % of the runs on `main`. No threshold.
 |===
 
@@ -63,21 +72,40 @@ it. The SCI makes the parts comparable in one unit.
   https://www.gesetze-im-internet.de/hgb/__257.html[§ 257 (1) no. 2 and 3,
   (4) and (5) HGB], counted from the end of the year of receipt or dispatch.
   The actual retention is decided by the host (RB-10).
-* *Scope:* operational emissions (energy times carbon intensity) and the
-  share of the embodied emissions of the hardware, as defined by SCI. The
-  embodied share is part of issue #113. As long as the report covers only
-  operational emissions, it names the value "operational SCI" and does not
-  present it as the full SCI.
-* *Energy:* CPU time and memory of QS-015 and QS-016, transferred bytes of
-  QS-017 and stored bytes of the PDF, converted with the coefficients of Cloud
-  Carbon Footprint.
-* *Embodied emissions:* the share of the hardware's manufacturing emissions
-  for the time and capacity the letter uses, for example for CPU, memory and
-  storage of the PDF.
-* *Carbon intensity:* the German grid, from a source updated every year.
+* *Method:* a model-based estimate following the method of the Software
+  Carbon Intensity specification (ADR-027), from measured proxies and model
+  assumptions. It does not claim conformance with ISO/IEC 21031 and says
+  nothing about a real host installation.
+* *Scope:* operational emissions O (energy times carbon intensity) and the
+  share M of the embodied emissions of the hardware: SCI = (O + M) per R. As
+  long as M is not included with confirmed parameters, the report shows the
+  partial value O per R as "operational SCI" and does not present it as the
+  full SCI.
+* *System boundary:* the operation threads of the backend, the pagination on
+  a reference laptop of the clerk, the transfer of preview, save and download,
+  and the storage of the PDF copies. Not included, and named in the report:
+  the operation of database and DMS beyond the storage capacity, storage I/O,
+  GC and JIT outside the operation threads, GPU, display and idle time of the
+  laptop, the host application's own work, network equipment and the build.
+* *Energy:* CPU time, observed peak heap and duration of QS-015, TaskDuration,
+  JavaScript heap and duration of QS-016, transferred bytes of QS-017 (warm
+  preview plus a share of the cold start) and stored bytes of the PDF
+  copies, converted with the coefficients of Cloud Carbon Footprint.
+* *Embodied emissions:* the share of the manufacturing emissions of server,
+  memory, storage and reference laptop for the time and capacity the letter
+  uses, from Boavizta component data.
+* *Carbon intensity:* the German grid, from the yearly value of the UBA.
+* *Model assumptions confirmed by the owner (2026-12-03),* configurable and
+  versioned, not measured: server hardware including memory and storage
+  4 years, CPU utilization 50 %, SSD, two PDF copies in total, PUE 1.4,
+  reference laptop in E and M. The report also shows the sensitivity to the
+  number of copies and to the PUE.
 * *Runner minutes:* of the run, read from the GitHub API. Reported only.
-* All parameters are configurable. The formula and the source of the
-  coefficients are decided in issue #113.
+* *Report:* job summary of the run on `main` and the result as a JSON
+  workflow artifact; the history is kept on the branch `resource-baseline`
+  (ADR-027).
+* All parameters are configurable, with unit and source, under a model
+  version that the report states.
 
 === Assumptions
 
@@ -103,8 +131,8 @@ include::generated/qs-019-carbon-estimate-per-letter-traceability.adoc[leveloffs
 
 === Open Questions
 
-* Where is the report kept: job summary, artifact or a page of the
-  architecture documentation?
+* None. The report is kept in the job summary and as a JSON artifact, with
+  its history on the branch `resource-baseline` (ADR-027, review of PR #123).
 
 === Review Notes
 

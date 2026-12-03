@@ -5,7 +5,8 @@ title: 'Transferred bytes of the preview and size of the frontend bundle'
 status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: true
+updated: '2026-12-03'
+reviewed: false
 summary: 'A repeated preview in the same session transfers only the changed content, and the bytes and the bundle size stay within the baseline and the absolute budget.'
 derived_from:
 - type: external
@@ -24,6 +25,13 @@ metadata_version: '1.0'
 === Status
 
 Proposed.
+
+Back to review on 2026-12-03: after the review of PR #123, the transferred
+bytes include headers and are measured for the cold and the warm preview
+separately, a revalidation counts as a request, and baseline and accepted
+regression follow the rules of
+xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] and
+ADR-029. These changes need the owner's review.
 
 Reviewed by the owner as a target description in PR #120 on 2026-12-03
 (issue #111). The scenario is accepted after the first reference run and the
@@ -46,8 +54,8 @@ regression gate applies.
 | Stimulus | Opens the preview of the two-page letter of xref:qs-012-erzeugungsdauer[QS-012], then opens a preview of another letter with the same letterhead in the same session.
 | Environment | Normal operation, browser cache enabled. Measured in the build pipeline with headless Chromium.
 | Artifact | Preview component, inbound HTTP adapter, delivery of fonts (xref:adr-017-bereitstellung-der-schriften[ADR-017]) and assets.
-| Response | The first preview loads the frontend, fonts and assets once. The second preview loads them from the browser cache and transfers only its content. Fonts and assets are delivered versioned and with `Cache-Control: immutable`.
-| Response Measure | Bytes over the network for the first and for the second preview, and the compressed size of the frontend packages. Against the baseline of `main`: transferred bytes at most +5 % each, bundle size at most +5 %. The second preview transfers no font and no asset that the first preview loaded. Absolute budget per value: open, see status.
+| Response | The first (cold) preview loads the frontend, fonts and assets once. The second (warm) preview loads them from the browser cache without a request, not even a revalidation, and transfers only its content. Fonts and assets are delivered versioned and with `Cache-Control: immutable`.
+| Response Measure | Bytes over the network for the cold and for the warm preview, each measured and reported on its own, and the compressed size of the frontend packages. Against the baseline of `main`: transferred bytes at most +5 % each, bundle size at most +5 %. The warm preview requests no font and no asset that the cold preview loaded, neither in full nor as a revalidation. Absolute budget per value: open, see status.
 |===
 
 === Rationale
@@ -58,17 +66,31 @@ between letters; they need to be transferred only once.
 
 === Measurement
 
-* *Bytes:* sum of the encoded body sizes of all responses, read from the
-  network events of Playwright.
+* *Tool:* the same Playwright run as
+  xref:qs-016-preview-resource-consumption-in-the-browser[QS-016]
+  (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]).
+* *Bytes:* per request on the network, request headers and body, response
+  headers and the encoded response body, read from the network events of
+  Playwright. A response from the memory or disk cache without a request
+  counts 0 bytes; a `304 Not Modified` counts its headers.
+* *Cold and warm:* the cold preview starts with an empty cache, the warm
+  preview follows in the same browser context. The carbon estimate of
+  xref:qs-019-carbon-estimate-per-letter[QS-019] uses the warm preview plus a
+  share of the cold start.
 * *Bundle size:* the built packages, compressed with gzip.
 
-* *Baseline:* the values of the last run on `main`, kept as a file in the
-  repository. A run on `main` renews it.
+* *Baseline:* the values of the last complete and successful run on `main`,
+  kept on the branch `resource-baseline` (ADR-027). A run on `main` that
+  exceeds a budget fails, alerts visibly and leaves the baseline unchanged.
+  A missing expected value never passes.
 * *When:* in a pull request when backend or frontend code changes, on `main`
   always.
-* *Accepted regression:* only the owner sets the label `accepted-regression`.
-  The pull request names the higher-ranked quality goal that justifies the
-  regression. After the merge, the baseline follows.
+* *Accepted regression:* the label `accepted-regression`, set by the owner or
+  by an agent after the owner's explicit approval for this pull request. The
+  approval names the head commit, the affected metrics and a reason that
+  refers to a higher-ranked quality goal; a new commit voids it. The label
+  lifts neither technical failures nor missing values. After the merge, the
+  baseline follows (ADR-029).
 
 === Assumptions
 

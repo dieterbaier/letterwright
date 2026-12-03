@@ -5,7 +5,8 @@ title: 'Resource consumption of the preview in the browser'
 status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: true
+updated: '2026-12-03'
+reviewed: false
 summary: 'Paginating the reference letters with Paged.js in the browser stays within the CPU time and JavaScript heap of the baseline and the absolute budget.'
 derived_from:
 - type: external
@@ -24,6 +25,14 @@ metadata_version: '1.0'
 === Status
 
 Proposed.
+
+Back to review on 2026-12-03: after the review of PR #123, the measurement
+follows xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027].
+The JavaScript heap is measured twice, as observed peak during pagination and
+as retained heap after a forced collection, both with the tolerance of
++10 %; page and frame targets are counted once; baseline and accepted
+regression follow the rules of ADR-027 and ADR-029. These changes need the
+owner's review.
 
 Reviewed by the owner as a target description in PR #120 on 2026-12-03
 (issue #111). The scenario is accepted after the first reference run and the
@@ -46,8 +55,8 @@ regression gate applies.
 | Stimulus | Changes frontend code or the preview HTML in a pull request.
 | Environment | Build pipeline, headless Chromium. Reference loads: the two-page letter of xref:qs-012-erzeugungsdauer[QS-012] and the worst-case letter of xref:qs-015-backend-resource-consumption[QS-015].
 | Artifact | Preview component with Paged.js in the iframe (xref:adr-014-isolation-der-vorschau-im-iframe[ADR-014]).
-| Response | The pipeline opens the preview until the last page is paginated and reads the metrics of the Chrome DevTools Protocol: TaskDuration (CPU time of the page) and JSHeapUsedSize (used JavaScript heap).
-| Response Measure | Against the baseline of `main`: TaskDuration at most +20 % on the median of 5 repetitions, JSHeapUsedSize at most +10 %. Otherwise the pull request fails. Absolute budget per value: open, see status.
+| Response | The pipeline opens the preview until the last page is paginated and reads the metrics of the Chrome DevTools Protocol: TaskDuration (CPU time of the page) and JSHeapUsedSize (used JavaScript heap), the latter as observed peak during pagination and as retained heap after a forced collection.
+| Response Measure | Against the baseline of `main`: TaskDuration at most +20 % on the median of 5 repetitions, observed peak and retained JSHeapUsedSize at most +10 % each. Otherwise the pull request fails. Absolute budget per value: open, see status.
 |===
 
 === Rationale
@@ -60,17 +69,36 @@ tolerance.
 === Measurement
 
 * *Tool:* Playwright with headless Chromium, metrics via the Chrome DevTools
-  Protocol. The tool is decided in issue #113; the frontend unit tests stay
-  with Vitest (xref:adr-010-frontend-tests-mit-vitest[ADR-010]).
+  Protocol (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]);
+  the frontend unit tests stay with Vitest
+  (xref:adr-010-frontend-tests-mit-vitest[ADR-010]).
+* *TaskDuration:* the difference of the cumulated value between start and end
+  of measurement, in a fresh browser context.
+* *Targets:* the page target counts. A frame target of the iframe is added
+  only if it runs in a process of its own whose values the page target does
+  not contain; #116 tests this.
+* *JavaScript heap:* the observed peak is sampled at a fixed interval during
+  pagination without forcing a collection; the retained heap is read at the
+  end after a collection forced through CDP. The forced collection makes the
+  retained value repeatable; the peak keeps a temporary memory problem
+  visible.
+* *Duration:* the wall-clock duration of pagination is recorded for the
+  carbon estimate of xref:qs-019-carbon-estimate-per-letter[QS-019], without a
+  gate.
 * *End of measurement:* Paged.js reports that pagination is complete.
 
-* *Baseline:* the values of the last run on `main`, kept as a file in the
-  repository. A run on `main` renews it.
+* *Baseline:* the values of the last complete and successful run on `main`,
+  kept on the branch `resource-baseline` (ADR-027). A run on `main` that
+  exceeds a budget fails, alerts visibly and leaves the baseline unchanged.
+  A missing expected value never passes.
 * *When:* in a pull request when backend or frontend code changes, on `main`
   always.
-* *Accepted regression:* only the owner sets the label `accepted-regression`.
-  The pull request names the higher-ranked quality goal that justifies the
-  regression. After the merge, the baseline follows.
+* *Accepted regression:* the label `accepted-regression`, set by the owner or
+  by an agent after the owner's explicit approval for this pull request. The
+  approval names the head commit, the affected metrics and a reason that
+  refers to a higher-ranked quality goal; a new commit voids it. The label
+  lifts neither technical failures nor missing values. After the merge, the
+  baseline follows (ADR-029).
 
 === Assumptions
 
