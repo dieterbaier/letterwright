@@ -77,6 +77,9 @@ Subordinate goals give way to every ranked goal.
 | Traceability to template versions
 | A saved letter can be assigned to the versions of the letterhead and letter
   template it was created from (xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]).
+  Versions that a saved letter refers to are kept; only versions without such
+  a reference may be removed
+  (xref:qs-018-growth-of-database-and-template-versions[QS-018]).
   Until 2026-12-03, QG-005 also covered the immutability of saved letters;
   that part is now constraint RB-13.
 |===
