@@ -5,8 +5,8 @@ title: 'Growth of the database and the template versions'
 status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: true
-summary: 'A new template version grows the database by about the size of the change, a saved letter by a bounded snapshot, and unreferenced versions are removed.'
+reviewed: false
+summary: 'A new template version adds at most its HTML content, sample data, images not yet stored and metadata, a saved letter a bounded snapshot, and versions without protection are removed after 90 days.'
 derived_from:
 - type: external
   description: 'Clarification of the quality goal sustainability with the owner on 2026-12-03 (epic #110)'
@@ -30,6 +30,12 @@ Reviewed by the owner as a target description in PR #120 on 2026-12-03
 owner's confirmation of the absolute budgets (issue #119), and after the
 rules for deduplication and cleanup are decided (issue #112).
 
+Changed on 2026-12-03 in PR #122 (issue #112): response and response measure
+of (a) and (c) follow
+xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028], and the
+baseline and accepted-regression rules follow ADR-027 and ADR-029. This is a
+change of content; the scenario goes back to the owner's review.
+
 Drafted with AI assistance from the clarification with the owner on
 2026-12-03 (xref:quality-goals[QG-006], epic #110). The tolerances of the
 regression gate, the reference load and the order of priorities are the
@@ -44,11 +50,11 @@ regression gate applies.
 |===
 | Element | Description
 | Source | Template manager, clerk
-| Stimulus | (a) Publishes a new version of a letter template in which only one building block has changed. (b) Saves a letter. (c) Versions of letterheads and letter templates that no saved letter refers to become eligible for cleanup.
+| Stimulus | (a) Publishes a new version of a letter template in which only one building block has changed. (b) Saves a letter. (c) Versions of letterheads and letter templates are superseded or withdrawn and become eligible for cleanup.
 | Environment | Normal operation. Measured in the build pipeline against the database of the integration tests.
 | Artifact | Persistence of templates, versions and snapshots (xref:adr-006-datenbankagnostische-persistenz[ADR-006], xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]).
-| Response | (a) Unchanged building blocks are not stored again. (b) Besides the PDF, a letter occupies only its snapshot and metadata. (c) A version without a reference from a saved letter is removed after a retention period. The active published version is kept, even when no saved letter refers to it.
-| Response Measure | (a) Growth of the database per new version at most the size of the changed building block plus the metadata of the version; the exact bound is proposed in xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] (issue #112). (b) Bytes per snapshot: against the baseline at most +3 %, absolute budget open. (c) Tests prove that an unreferenced version is removed after the period, that a version referred to by a saved letter is never removed, and that the active published version is never removed.
+| Response | (a) Unchanged images are not stored again; versions share them. HTML content and sample data are stored per version. (b) Besides the PDF, a letter occupies only its snapshot and metadata. (c) A superseded or withdrawn version is removed 90 days after it became eligible, once no protection applies, together with the images no other version uses. Protected are: versions a saved letter refers to, also a logically deleted one until its physical deletion; versions a stored snapshot refers to, open or consumed; the active published version; the newest released version, even when withdrawn; its direct predecessor, that is the previous released version; and drafts.
+| Response Measure | (a) Logical payload per new version at most the bytes of its HTML content, its sample data, the images not yet stored, and its metadata and image links (xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]). Physical overhead of the database (pages, indexes, LOB storage) is measured as table size against the baseline, at most +3 %. (b) Bytes per snapshot: against the baseline at most +3 %, absolute budget open. (c) Tests on every supported database prove that a version without protection is removed after the period with its no longer shared images; that each protection condition on its own keeps a version; that an image shared by several versions stays until the last of them is removed; and that concurrent saving, image reuse and cleanup runs, and a rollback during removal, never remove data still needed.
 |===
 
 === Rationale
@@ -59,31 +65,39 @@ template versions (xref:quality-goals[QG-006 before QG-005]); the owner
 therefore allows removing versions that no letter refers to. Versions with a
 letter stay, because the letter must be assigned to its versions
 (confirmed by the owner in the review of PR #120). The active published
-version stays as well, because new letters are created from it.
+version stays as well, because new letters are created from it. Snapshots,
+the newest released version and its predecessor stay by the owner's direction
+in the review of PR #122. Images make up most of the bytes of a version, so
+sharing them removes most of the copies; text is stored again per version
+because it is a few KB (ADR-028).
 
 === Measurement
 
-* *Bytes:* size of the tables of the library before and after the stimulus,
-  measured in the database of the integration tests.
+* *Bytes:* (a) the logical payload, computed from the stored HTML content,
+  sample data, new image bytes and metadata of the version; and the physical
+  size of the tables of the library before and after the stimulus, measured in
+  the database of the integration tests.
 
-* *Baseline:* the values of the last run on `main`, kept as a file in the
-  repository. A run on `main` renews it.
+* *Baseline:* the values of the last complete and successful run on `main`,
+  kept on the branch `resource-baseline` (ADR-027). A run on `main` that
+  exceeds a budget fails, alerts visibly and leaves the baseline unchanged.
+  A missing expected value never passes.
 * *When:* in a pull request when backend or frontend code changes, on `main`
   always.
-* *Accepted regression:* only the owner sets the label `accepted-regression`.
-  The pull request names the higher-ranked quality goal that justifies the
-  regression. After the merge, the baseline follows.
+* *Accepted regression:* the label `accepted-regression`, set by the owner or
+  by an agent after the owner's explicit approval for this pull request. The
+  approval names the head commit, the affected metrics and a reason that
+  refers to a higher-ranked quality goal; a new commit voids it. The label
+  lifts neither technical failures nor missing values. After the merge, the
+  baseline follows (ADR-029).
 
 === Assumptions
 
-* The retention period for unreferenced versions is proposed as 90 days,
-  counted from the moment the version becomes eligible for cleanup, for
-  example when a newer version is published. The owner considers 90 days
-  plausible (review of PR #120); the period is decided with
-  xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]
-  (issue #112).
-* Today ADR-007 keeps every version. Until issue #112 is accepted, (a) and (c)
-  are targets without an implementation.
+* The retention period is 90 days, counted from the moment the version was
+  superseded or withdrawn (owner, review of PR #120;
+  xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]).
+* Today ADR-007 keeps every version. Until ADR-028 is accepted and #117 is
+  implemented, (a) and (c) are targets without an implementation.
 
 === Impact
 
@@ -102,10 +116,6 @@ include::generated/qs-018-growth-of-database-and-template-versions-traceability.
 
 === Open Questions
 
-* Which references besides saved letters keep a version, for example open
-  snapshots of a preview? Options and recommendation in ADR-028 (issue #112).
-* Is the period long enough to return to the previous version? Options and
-  recommendation in ADR-028 (issue #112).
 * Absolute budget per snapshot, after the first reference run.
 
 === Review Notes
