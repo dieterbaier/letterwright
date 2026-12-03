@@ -281,12 +281,22 @@ PUBLISHED --> SUPERSEDED : publishDraft of the\nnext version
 PUBLISHED --> WITHDRAWN : withdraw
 SUPERSEDED : immutable, not usable\nfor new letters
 WITHDRAWN : immutable, not usable\nfor new letters
+SUPERSEDED -[dashed]-> [*] : cleanup 90 days after eligibility,\nno protection (ADR-028, proposed)
+WITHDRAWN -[dashed]-> [*] : cleanup 90 days after eligibility,\nno protection (ADR-028, proposed)
 @enduml
 ----
 
 Publishing a draft supersedes the previously published version in the same
 step. After `withdraw` the template has no published version until the next
 draft is published.
+
+The dashed transitions are proposed by
+xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] and not
+implemented yet. A superseded or withdrawn version may be removed 90 days
+after it became eligible, once no protection applies: no saved letter (also
+a logically deleted one) and no stored snapshot refers to it, and it is
+neither the newest released version nor its direct predecessor. Drafts and
+the published version are never removed.
 
 .Snapshot (`SnapshotState`)
 [plantuml,fachmodell-zustand-snapshot,svg]

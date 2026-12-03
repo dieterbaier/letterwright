@@ -39,7 +39,7 @@ are assumptions until the owner confirms them.
 | Environment | Normal operation of one host instance with the host's `DocumentStorage` (reference DMS, see below). Load: rounds of 10 downloads started at the same time, the same parallelism as in xref:qs-012-erzeugungsdauer[QS-012]. PDF sizes: 200 KB (expected letter) and 2 MB (ten times that), measured separately.
 | Artifact | Download: `DownloadLetter`, the mapping to `DocumentStorage`, the check of size and checksum, the inbound HTTP adapter.
 | Response | Every PDF is delivered only after the check of size and checksum (xref:qs-008-unveraenderliche-schreiben[QS-008]).
-| Response Measure | Per PDF size, over all downloads of all rounds: p95 of the time to the first byte ≤ 1 s, and p95 of the time to the complete download ≤ 2 s. Retained heap at the measuring point (all downloads checked, none written yet) ≤ 2 × the sum of the PDF sizes held there. The peak heap during reading and delivering is measured and reported; it gets a threshold after the first reference run.
+| Response Measure | Per PDF size, over all downloads of all rounds: p95 of the time to the first byte ≤ 1 s, and p95 of the time to the complete download ≤ 2 s. Retained heap at the measuring point (all downloads checked, none written yet) ≤ 2 × the sum of the PDF sizes held there. The observed peak heap during reading and delivering is measured and reported; it gets a threshold after the first reference run.
 |===
 
 === Rationale
@@ -73,9 +73,14 @@ bound is 40 MB.
   held, the used heap after a garbage collection is compared with the same
   instance without downloads. The threshold applies only to this measuring
   point.
-* *Peak heap:* the maximum used heap during a round, recorded with Java Flight
-  Recorder, minus the baseline of the idle instance. It captures short-lived
-  copies and buffers while reading and delivering.
+* *Observed peak heap:* the highest used heap during a round, minus the
+  baseline of the idle instance, with the semantics of
+  xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]: a
+  sampler reads the used heap at a fixed interval and Java Flight Recorder adds
+  the used heap before each collection. It captures short-lived copies and
+  buffers while reading and delivering, but a peak between two samples without
+  a collection can be missed; #115 measures that sampling error. Aligned with
+  ADR-027 on 2026-12-03.
 
 === Assumptions
 
