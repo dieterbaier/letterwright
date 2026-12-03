@@ -14,6 +14,7 @@ import dieterbaier.letterwright.domain.model.letter.DeletionDecision;
 import dieterbaier.letterwright.domain.model.letter.CallbackResult;
 import dieterbaier.letterwright.spi.DataRequest;
 import dieterbaier.letterwright.spi.DeletionRequest;
+import dieterbaier.letterwright.spi.LetterTemplateVersion;
 import dieterbaier.letterwright.validation.ValidationException;
 import java.util.Arrays;
 import java.util.List;
@@ -101,6 +102,12 @@ class MappingTest {
                 .hasMessageContaining("The PlaceholderDataProvider of the host delivered an invalid DataContext: ")
                 .hasMessageContaining("amount")
                 .hasCauseInstanceOf(ValidationException.class);
+    }
+
+    @Test
+    void theVersionOfTheLetterTemplateKeepsTemplateAndNumber() {
+        assertThat(Mapping.toSpi(LETTER.letterTemplate())).isEqualTo(
+                new LetterTemplateVersion(REMINDER.id().value(), 1));
     }
 
     @Test

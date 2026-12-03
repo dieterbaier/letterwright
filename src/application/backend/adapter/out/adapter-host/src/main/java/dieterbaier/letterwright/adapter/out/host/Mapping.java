@@ -9,6 +9,7 @@ import dieterbaier.letterwright.domain.model.letter.DeletionDecision;
 import dieterbaier.letterwright.domain.model.letter.CallbackResult;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.domain.model.template.LetterTemplate;
+import dieterbaier.letterwright.domain.model.template.VersionReference;
 import dieterbaier.letterwright.spi.DataRequest;
 import dieterbaier.letterwright.spi.SavedLetter;
 import dieterbaier.letterwright.spi.DeletionRequest;
@@ -84,6 +85,10 @@ final class Mapping {
         }
     }
 
+    static LetterTemplateVersion toSpi(VersionReference version) {
+        return new LetterTemplateVersion(version.template().value(), version.number().value());
+    }
+
     static LetterTemplateId id(LetterTemplate letterTemplate) {
         return new LetterTemplateId(letterTemplate.id().value(), letterTemplate.name());
     }
@@ -106,9 +111,7 @@ final class Mapping {
      * the user's own snapshot; the calling user has therefore created the letter.
      */
     static SavedLetter savedLetter(UserId user, Letter letter) {
-        return new SavedLetter(letter.id().value(), toSpi(letter.reference()),
-                new LetterTemplateVersion(letter.letterTemplate().template().value(),
-                        letter.letterTemplate().number().value()),
+        return new SavedLetter(letter.id().value(), toSpi(letter.reference()), toSpi(letter.letterTemplate()),
                 user.value(), letter.created());
     }
 
