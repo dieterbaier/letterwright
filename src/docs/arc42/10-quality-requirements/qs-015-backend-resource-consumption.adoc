@@ -1,0 +1,109 @@
+---
+id: QS-015-backend-resource-consumption
+type: QualityScenario
+title: 'Resource consumption of the backend per operation'
+status: proposed
+owner: 'Architecture'
+created: '2026-12-03'
+reviewed: false
+summary: 'Preview, save and download of the reference letters stay within the CPU time, allocation and heap of the baseline and the absolute budget.'
+derived_from:
+- type: external
+  description: 'Clarification of the quality goal sustainability with the owner on 2026-12-03 (epic #110)'
+  uri: https://github.com/dieterbaier/letterwright/issues/110
+tags:
+- quality
+- sustainability
+- backend
+relations: []
+metadata_version: '1.0'
+---
+[[qs-015-backend-resource-consumption]]
+== QS-015: Resource Consumption of the Backend per Operation
+
+=== Status
+
+Proposed.
+
+Drafted with AI assistance from the clarification with the owner on
+2026-12-03 (xref:quality-goals[QG-006], epic #110). The tolerances of the
+regression gate, the reference load and the order of priorities are the
+owner's decisions from that clarification. The absolute budgets are open: they
+are set after the first reference run on `main` as the measured value plus a
+headroom of 20 % and confirmed by the owner (issue #119). Until then only the
+regression gate applies.
+
+=== Scenario
+
+[cols="1,3", options="header"]
+|===
+| Element | Description
+| Source | Developer
+| Stimulus | Changes backend code in a pull request.
+| Environment | Build pipeline. Reference loads, each measured on its own: the two-page letter of xref:qs-012-erzeugungsdauer[QS-012], the worst-case letter (see below), and downloads of PDFs of 200 KB and 2 MB as in xref:qs-014-download-time-and-memory[QS-014]. Each load runs as a single operation and as 10 operations started at the same time.
+| Artifact | Merging, PDF renderer, saving and download in the host's JVM, with the reference DMS of QS-014.
+| Response | The pipeline measures per operation and load the allocated bytes, the CPU time of the threads involved and the peak heap, and compares them with the baseline and the budget.
+| Response Measure | Against the baseline of `main`: allocated bytes at most +3 %, peak heap at most +10 %, CPU time at most +15 % on the median of 5 repetitions. Otherwise the pull request fails. Absolute budget per value: open, see status.
+|===
+
+=== Rationale
+
+The library runs in the host's JVM and shares its memory and CPU with the
+host. Every letter costs the host energy, and the library cannot see how many
+letters a host creates. Allocated bytes and CPU time are proxies for that
+energy: on shared CI runners, energy cannot be measured, and wall-clock time
+varies too much. Allocated bytes are almost deterministic and get the tightest
+tolerance.
+
+When CPU time and memory compete, for example with a cache of fonts, CPU time
+has priority as long as the memory stays within its budget (owner,
+2026-12-03).
+
+=== Measurement
+
+* *Worst-case letter:* 10 pages, a table across a page break, 3 font families
+  with their styles, 2 raster images of about 500 KB each (logo and
+  signature), a list of enclosures.
+* *Allocated bytes and CPU time:* per thread of the operation, measured in the
+  same JVM. The tool is decided in issue #113.
+* *Peak heap:* maximum used heap during the operation minus the baseline of the
+  idle instance, as in QS-014.
+* *Repetitions:* 5 per load; the gate uses the median.
+
+* *Baseline:* the values of the last run on `main`, kept as a file in the
+  repository. A run on `main` renews it.
+* *When:* in a pull request when backend or frontend code changes, on `main`
+  always.
+* *Accepted regression:* only the owner sets the label `accepted-regression`.
+  The pull request names the higher-ranked quality goal that justifies the
+  regression. After the merge, the baseline follows.
+
+=== Assumptions
+
+* Allocation and CPU time are proxies for energy; the carbon estimate of
+  xref:qs-019-carbon-estimate-per-letter[QS-019] converts them.
+* The measurement needs the rendering pipeline (#7).
+
+=== Impact
+
+include::generated/qs-015-backend-resource-consumption-impact.adoc[leveloffset=+2]
+
+=== Traceability
+
+include::generated/qs-015-backend-resource-consumption-attributes.adoc[]
+
+ifdef::derived_from_description[]
+==== Derived from
+{derived_from_description}
+endif::[]
+
+include::generated/qs-015-backend-resource-consumption-traceability.adoc[leveloffset=+2]
+
+=== Open Questions
+
+* Absolute budgets per operation and load, after the first reference run.
+
+=== Review Notes
+
+Mark this scenario as reviewed only after the measure, environment, and
+stakeholder value are confirmed.
