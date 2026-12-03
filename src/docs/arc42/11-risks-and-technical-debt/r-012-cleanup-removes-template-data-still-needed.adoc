@@ -68,12 +68,16 @@ saves, or versions with a missing image.
 * Foreign keys without cascading deletes on every reference to a version and
   an image, for both template types (ADR-028, ADR-006). Under concurrency a
   removal fails rather than succeeds.
-* The removal of a version, its image links and its no longer linked images in
-  one transaction, with the conditions evaluated in the deleting statements.
+* The removal in one transaction under a lock on the template (ADR-028):
+  raise the template's revision, check the version, remove its image links,
+  delete the version conditionally, then remove only images without links. If
+  the version is not deleted, everything is rolled back. The raised revision
+  keeps a stale aggregate copy from restoring a removed version.
 * The tests of
   xref:qs-018-growth-of-database-and-template-versions[QS-018] (c) and of
   ADR-028: each protection condition, identical images across versions, removal
-  of the last reference, concurrent save, reuse and cleanup, and rollback, on
+  of the last reference, concurrent save, reuse and cleanup, a protection
+  condition appearing during removal, a stale aggregate copy, and rollback, on
   PostgreSQL and MariaDB/MySQL.
 * Backups of the host's database remain the last resort; the library does not
   provide a restore.

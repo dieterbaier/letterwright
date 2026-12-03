@@ -151,19 +151,43 @@ letter is protected by its snapshot before the letter exists.
 
 ==== Removal of a version and its images
 
-The cleanup removes each version in its own short transaction:
+The cleanup removes each version in its own short transaction. The links
+refer to the version, so they must be gone before the version is deleted:
 
-. Remove the version only if it is still eligible and no protection holds,
-  evaluated in the same statement (conditional delete).
-. Remove its version–image links in the same transaction.
-. Remove each of these images only if no link to it remains, again in the
-  same statement.
+. *Lock the template and invalidate stale copies.* Raise the revision of the
+  template that the conditional replacement compares
+  (`TemplateRepository.replace`, ADR-022). This row lock serialises the
+  cleanup with publishing, withdrawing, new drafts and other cleanup runs of
+  the same template.
+. *Check the version under this lock:* it is still eligible and no protection
+  holds.
+. *Determine its image IDs* and remove its version–image links.
+. *Delete the version conditionally*, with the protection conditions again in
+  the deleting statement. The foreign keys from letters and snapshots reject
+  the deletion if a reference has appeared meanwhile, also an uncommitted one.
+. *Remove only the images determined in step 3 that no link refers to any
+  more*, again with the condition in the deleting statement.
 
-If any step fails, the whole transaction is rolled back and nothing is
-removed. A concurrent publication that reuses an image inserts its link under
-the foreign key: either the link holds the image and the image's removal
-fails, or the image is already gone and the publication stores it again. A
-link to a missing image is impossible.
+If the version is not deleted, whether because of 0 affected rows, a rejection
+by a foreign key or any other error, the whole transaction is rolled back:
+links, revision and images stay as they were, and a later run tries again.
+
+Alternative for #6 and #117: a cascade **only** from a version to its own link
+rows, never to an image, a letter or a snapshot. Then the image IDs are
+determined before the conditional delete, and step 3 removes no links itself.
+Which of the two is used is decided in #6 and #117; both keep this order of
+effects.
+
+*Stale aggregate copies.* A template manager may still hold an aggregate that
+was loaded before the cleanup and contains the removed version. Because the
+cleanup raised the revision, the conditional replacement of this copy fails,
+and the user reloads. A removed version is never restored by a stale copy.
+
+*Image reuse.* A concurrent publication that reuses an image inserts its link
+under the foreign key: either its uncommitted link holds the image and the
+image's removal is rejected (the cleanup rolls back), or the image is already
+gone, the link insertion fails, and the publication fails and is repeated,
+storing the image again. A link to a missing image is impossible.
 
 ==== Version numbers
 
@@ -203,9 +227,12 @@ link to a missing image is impossible.
   text is stored again, because it is a few KB.
 * **Bound for QS-018 (a):** the logical payload that a new version adds is at
   most its HTML content, its sample data, the bytes of the images not yet
-  stored, and its metadata and image links. Pages, indexes and LOB overhead of
-  the database are physical overhead outside this bound; they are measured as
-  table size against the baseline.
+  stored, and its metadata and image links. This bound is binding.
+* **Physical size is reported only** (owner decision of 2026-12-03, review of
+  PR #122): pages, indexes, LOB storage and free space behave differently per
+  database. They are measured and reported per supported database and defined
+  reference stimulus, without a gate. A budget or gate is decided only after
+  reliable, reproducible measurements (#117, #119).
 
 ==== Tests (#6, #117)
 
@@ -215,8 +242,13 @@ Against PostgreSQL and MariaDB/MySQL:
   deleted letter, open snapshot, consumed snapshot, active published version,
   newest released version that is withdrawn, direct predecessor, draft, period
   not yet expired;
-* a version without any protection is removed after the period, together with
-  the images that only it used;
+* a version with images and without any protection is removed after the
+  period, together with its links and the images that only it used;
+* a protection condition that appears during the removal (0 affected rows or
+  a rejection by a foreign key) rolls back the removal completely: version,
+  links, images and revision stay;
+* a stale aggregate copy loaded before a cleanup cannot be stored afterwards
+  and never restores the removed version;
 * an identical image used by several versions is stored once and stays until
   the last of these versions is removed;
 * concurrency: removal against creating a snapshot or letter for the version,
@@ -455,4 +487,6 @@ Before acceptance, the owner confirms:
   operation, which answer the findings of the review of PR #122;
 * the replacement of the invariant of ADR-018 by the high-water mark;
 * R-012 as the risk of the cleanup, with its mitigation;
-* the changed QS-018 (a) and (c), which goes back to review.
+* the changed QS-018 (a) and (c), which goes back to review;
+* the order of removal (links before the version, then unreferenced images)
+  and the revision raised by the cleanup.
