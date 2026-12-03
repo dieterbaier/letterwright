@@ -33,16 +33,27 @@ assumptions until confirmed.
 | Environment | Normal operation, up to 10 concurrent generations per host instance.
 | Artifact | Merging, Paged.js preview, PDF renderer, document store: the database of the library or, with xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025], the host's DMS.
 | Response | The preview is displayed, the PDF is saved and the download link is provided. The PDF counts as saved only when the document store has confirmed its storage.
-| Response Measure | p95: preview ≤ 2 s until the first paginated page, save ≤ 3 s until the download link, including the confirmed storage of the PDF in the document store. With the host's DMS, the measurement uses the reference DMS of xref:qs-014-download-time-and-memory[QS-014], see the addendum below.
+| Response Measure | p95: preview ≤ 2 s until the first paginated page, save ≤ 3 s until the download link, including the confirmed storage of the PDF in the document store. With the host's DMS, the measurement uses the reference DMS of xref:qs-014-download-time-and-memory[QS-014], see the addendum below. p95 is taken separately for preview and save over all measured generations, see the measurement below.
 |===
 
 === Rationale
 
 No volume estimates are available; the values are assumptions for a smooth workflow.
 
+=== Measurement
+
+* *Load:* rounds of 10 generations started at the same time, the same
+  parallelism as in xref:qs-014-download-time-and-memory[QS-014]. The next round
+  starts when all generations of the previous one are complete.
+* *Number of measurements:* 5 rounds warm up and are not counted, followed by
+  50 measured rounds: 500 previews and 500 saves. With fewer measurements p95
+  is little more than one of the slowest values.
+
 === Assumptions
 
 * Values and load are assumptions and must be confirmed with the owner.
+* The number of rounds follows QS-014 and is an assumption until the owner
+  confirms it.
 * Addendum 2026-12-02 (review of PR #97): the confirmed storage in the
   document store, also in the host's DMS, is part of the time until the
   download link. With the reference DMS of
