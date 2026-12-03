@@ -5,8 +5,9 @@ title: 'Tools for resource measurement and the carbon estimate'
 status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
+updated: '2026-12-03'
 reviewed: false
-summary: 'Proposed: the backend measures allocated bytes and CPU time per thread with ThreadMXBean and the peak heap with JFR in a dedicated JUnit task of the Gradle build; the browser measures with Playwright, headless Chromium and CDP metrics; the SCI per letter life cycle is computed from these proxies with Cloud Carbon Footprint coefficients, the yearly UBA value for the German grid and embodied emissions from Boavizta component data; budgets and model parameters are JSON files on main, the baseline is a JSON file on a branch that every run on main renews.'
+summary: 'Proposed: the backend measures CPU time and allocated bytes of the operation threads with ThreadMXBean and an observed peak heap by sampling in a dedicated JUnit task on Java 21; the browser measures with Playwright, headless Chromium and CDP; a model-based SCI estimate per letter life cycle uses Cloud Carbon Footprint coefficients, the UBA value for the German grid and Boavizta component data under owner-confirmed model assumptions; budgets and model parameters are JSON files on main, the baseline lives on the branch resource-baseline and is renewed only by a complete, successful, comparable run on main within all budgets.'
 derived_from:
 - type: external
   description: 'Issue #113: ADR for the tools of resource measurement and the SCI estimate'
@@ -17,6 +18,12 @@ derived_from:
 - type: external
   description: 'Review of the owner on PR #120 (2026-12-03): retention of 6 years as a configurable model value, embodied emissions in the scope of #113, name "operational SCI" while only operational emissions are computed'
   uri: https://github.com/dieterbaier/letterwright/pull/120
+- type: external
+  description: 'Architecture review and binding owner decisions on PR #123 (2026-12-03): measurement semantics, system boundary of the SCI, confirmed model assumptions, baseline rules'
+  uri: https://github.com/dieterbaier/letterwright/pull/123
+- type: external
+  description: 'Architecture review and owner decisions on PR #121 (2026-12-03): baseline only from a complete run on main, a run on main over budget fails and keeps the baseline, noise as a shared risk'
+  uri: https://github.com/dieterbaier/letterwright/pull/121
 tags:
 - decision
 - sustainability
@@ -27,32 +34,37 @@ relations:
 - type: addresses
   target: QS-015-backend-resource-consumption
   status: proposed
-  rationale: 'Decides how allocated bytes, CPU time per thread and peak heap of preview, save and download are measured for the reference loads, single and 10 in parallel, with 5 repetitions.'
+  rationale: 'Decides how CPU time and allocated bytes of the operation threads and the observed peak heap of preview, save and download are measured for the reference loads, single and 10 in parallel, with 5 repetitions.'
   reviewed: false
 - type: addresses
   target: QS-016-preview-resource-consumption-in-the-browser
   status: proposed
-  rationale: 'Decides Playwright with headless Chromium and the CDP metrics TaskDuration and JSHeapUsedSize until Paged.js reports the end of pagination.'
+  rationale: 'Decides Playwright with headless Chromium, the CDP metrics TaskDuration and JSHeapUsedSize (observed peak and retained) until Paged.js reports the end of pagination, and how page and frame targets are counted once.'
   reviewed: false
 - type: addresses
   target: QS-017-transferred-bytes
   status: proposed
-  rationale: 'Decides that the transferred bytes come from the network events of the same Playwright run, with the browser cache enabled, and that the bundle size is measured on the built packages.'
+  rationale: 'Defines transferred bytes (headers and encoded bodies of requests and responses), measures the cold and the warm preview separately in the same Playwright run, and measures the bundle size on the built packages.'
   reviewed: false
 - type: affects
   target: QS-018-growth-of-database-and-template-versions
   status: proposed
-  rationale: 'Provides the result format, the baseline and the place of the budgets for the snapshot bytes; how table sizes are read from the database stays with #117.'
+  rationale: 'Provides the result format, the baseline rules and the place of the budgets for the snapshot bytes; how table sizes are read from the database stays with #117.'
   reviewed: false
 - type: addresses
   target: QS-019-carbon-estimate-per-letter
   status: proposed
-  rationale: 'Specifies the SCI formula, the functional unit, the energy coefficients, the grid intensity, the embodied emissions with lifetime and allocation per letter, and the configurable parameters.'
+  rationale: 'Specifies the model-based SCI estimate: formula, functional unit, system boundary, energy coefficients, grid intensity, embodied emissions with lifetime and allocation, the owner-confirmed model assumptions and the report.'
+  reviewed: false
+- type: affects
+  target: QS-014-download-time-and-memory
+  status: proposed
+  rationale: 'QS-014 records the peak heap with JFR; this ADR defines the peak heap as an observed peak from sampling plus heap summaries at collections. QS-014 should use the same semantics.'
   reviewed: false
 - type: depends_on
   target: ADR-009-build-monorepo-und-versionen
   status: proposed
-  rationale: 'The backend measurement is a Gradle task from a convention plugin in gradle/build-logic and runs on one of the Java versions that ADR-009 builds with; the frontend measurement is part of the npm workspace.'
+  rationale: 'The backend measurement is a Gradle task from a convention plugin in gradle/build-logic and runs on Java 21, the baseline of ADR-009; the frontend measurement is part of the npm workspace.'
   reviewed: false
 - type: affects
   target: ADR-010-frontend-tests-mit-vitest
@@ -89,40 +101,59 @@ xref:qs-015-backend-resource-consumption[QS-015] to
 xref:qs-017-transferred-bytes[QS-017], the functional unit and the retention
 of xref:qs-019-carbon-estimate-per-letter[QS-019], CPU time before memory, and
 Playwright with the Chrome DevTools Protocol as the preferred approach in the
-browser. Where the owner has not decided, this ADR compares options and makes
-a recommendation; the open questions are listed at the end.
+browser.
+
+Reworked on 2026-12-03 after the architecture review of PR #123 and the
+owner's binding decisions in the same pull request and in PR #121:
+
+* *Owner decisions:* the model assumptions of the SCI estimate (server
+  hardware including memory and storage 4 years, CPU utilization 50 %,
+  retention 6 years, SSD, two PDF copies in total, PUE 1.4, reference laptop
+  in E and M), all as configurable, versioned model assumptions and not as
+  measurements of a real host; a run on `main` that exceeds a budget fails
+  and keeps the previous baseline, without raising a budget automatically.
+* *Reviewer recommendations that the owner wants to follow in principle:*
+  B2, F1, M2, S2 and JSON with a schema; Java 21 as the fixed measuring
+  platform; the semantics of peak heap, JavaScript heap and transferred
+  bytes; the system boundary of the SCI; the report; the rules for the
+  baseline. Details that the owner has not stated himself are marked as
+  proposals below; Node 24 is a proposal of the reviewer.
 
 The gate itself, that is how the measured values are compared with baseline
 and budget, the label `accepted-regression` and the path filter, is decided in
-xref:adr-011-qualitaetsgates-im-build[ADR-011] with issue #114. This ADR
-decides how the values are measured, how the SCI is computed and where
-baseline and budgets are kept.
+ADR-029 with issue #114. ADR-029 refers to this ADR for the storage and the
+semantics of the baseline, which this ADR owns.
 
 === Decision
 
 We propose:
 
+* *Measuring platform:* one fixed combination for all resource
+  measurements: Java 21 (Temurin, patch version pinned in the workflow),
+  Node 24 (proposal of the reviewer, version pinned), Playwright pinned in
+  `package-lock.json` together with the Chromium build it brings. The
+  compatibility matrix of `build.yml` stays unchanged.
 * *Backend (option B2):* a dedicated JUnit test task in the Gradle build
-  measures each operation of the reference loads in the same JVM. Allocated
-  bytes and CPU time come from `com.sun.management.ThreadMXBean`
-  (`getThreadAllocatedBytes`, `getThreadCpuTime`) per thread of the
-  operation, the peak heap from Java Flight Recorder. JMH is not used.
+  measures each operation of the reference loads in the same JVM: CPU time
+  and allocated bytes of the operation threads from
+  `com.sun.management.ThreadMXBean`, and an observed peak heap from sampling
+  plus the JFR heap summaries at collections. JMH is not used.
 * *Browser (option F1):* Playwright with headless Chromium. TaskDuration and
-  JSHeapUsedSize are read through a CDP session, the transferred bytes from
-  the network events of the same run. Vitest stays for unit and component
-  tests (xref:adr-010-frontend-tests-mit-vitest[ADR-010]).
-* *SCI:* SCI = ((E × I) + M) per R, as in ISO/IEC 21031. E from the measured
-  proxies with the coefficients of Cloud Carbon Footprint (CCF), I from the
-  yearly value of the Umweltbundesamt (UBA) for the German grid, M from
-  component data of Boavizta (option M2), allocated by time and capacity used.
-  All parameters live in a versioned file. Until the owner has confirmed the
-  parameters of M, the report shows the value as “operational SCI” and M
-  separately.
-* *Baseline and budgets (option S2):* budgets and model parameters are JSON
-  files on `main` under `src/quality/resources/` and change only through a
-  pull request. The baseline is a JSON file on the branch `resource-baseline`
-  of the same repository; every successful run on `main` replaces it with a
-  new commit.
+  JSHeapUsedSize are read through CDP, the transferred bytes from the network
+  events of the same run. Vitest stays for unit and component tests
+  (xref:adr-010-frontend-tests-mit-vitest[ADR-010]).
+* *Carbon estimate:* a model-based estimate following the method of the
+  Software Carbon Intensity specification: ((E × I) + M) per R. E from the
+  measured proxies with the coefficients of Cloud Carbon Footprint (CCF), I
+  from the UBA value for the German grid, M from Boavizta component data
+  (option M2), under the model assumptions confirmed by the owner. It is not
+  a measurement and does not claim conformance with ISO/IEC 21031.
+* *Baseline and budgets (option S2):* budgets, expected metrics and model
+  parameters are JSON files on `main` under `src/quality/resources/` and
+  change only through a pull request. The baseline lives on the branch
+  `resource-baseline` of the same repository. Only a complete, successful,
+  comparable run on `main` within all budgets renews it, and an older
+  revision never overwrites a newer one.
 
 The sections below give the details.
 
@@ -135,14 +166,10 @@ The sections below give the details.
   `./gradlew build`; the coverage gate does not apply to it, and it runs
   without the JaCoCo agent, because instrumentation changes allocation and
   CPU time.
-* *Fixed JVM:* the plugin sets the JVM of the task: fixed heap (`-Xms` equal
-  to `-Xmx`), the default G1 collector and a fixed
-  `-XX:ActiveProcessorCount`, so that heap sizing, GC threads and thread pools
-  do not follow the size of the runner.
-* *Java version:* the measurement runs on one Java version only. We recommend
-  Java 21, the baseline of
-  xref:adr-009-build-monorepo-und-versionen[ADR-009] and the version of the
-  known host; see the open questions.
+* *Fixed JVM:* the plugin sets the JVM of the task: Java 21, fixed heap
+  (`-Xms` equal to `-Xmx`), the default G1 collector and a fixed
+  `-XX:ActiveProcessorCount`, so that heap sizing, GC threads and thread
+  pools do not follow the size of the runner.
 * *Operations:* preview, save and download of the reference loads of QS-015
   (two-page letter of xref:qs-012-erzeugungsdauer[QS-012], worst-case letter,
   PDFs of 200 KB and 2 MB with the reference DMS of
@@ -150,17 +177,32 @@ The sections below give the details.
   operations so that their work runs on threads it controls, for example
   through the inbound adapter with a mock HTTP layer in the calling thread.
   For 10 parallel operations it starts 10 threads at a barrier, as in QS-014.
-* *Allocated bytes and CPU time:* each operation thread reads
-  `getCurrentThreadAllocatedBytes()` and `getCurrentThreadCpuTime()` before
-  and after the operation; the deltas of all threads of the operation are
-  summed. JIT and GC threads are not counted; the cost of garbage collection
-  shows indirectly in the allocated bytes. As a cross-check without a gate,
-  the harness reports `getTotalThreadAllocatedBytes()` (since Java 21) over
-  the whole JVM, so work that escapes to other threads becomes visible.
-* *Peak heap:* a JFR recording (`jdk.jfr.Recording` in the test) with the
-  event `jdk.GCHeapSummary`; the peak is the highest used heap before a
-  collection during the operation, or the used heap at its end if higher,
-  minus the used heap of the idle instance, as in QS-014.
+* *Support of the measurement:* before measuring, the harness checks
+  `isThreadCpuTimeSupported` and `isThreadAllocatedMemorySupported` and
+  enables both. A value of `-1` or a missing value is a measurement error;
+  it is never recorded as 0 and never passes.
+* *CPU time and allocated bytes:* each operation thread reads
+  `getCurrentThreadCpuTime()` and `getCurrentThreadAllocatedBytes()` before
+  and after the operation; the deltas of all operation threads of the load
+  are summed. This is a proxy: it covers the work of the controlled threads,
+  not the whole JVM.
+* *Work outside the operation threads:* the harness reports separately, per
+  load and without a gate, the CPU time of the process
+  (`OperatingSystemMXBean.getProcessCpuTime`) and the allocated bytes of the
+  JVM (`getTotalThreadAllocatedBytes`, since Java 21), each minus the values
+  of the operation threads. This shows work of GC, JIT and other workers, and
+  work that escapes to other threads.
+* *Observed peak heap:* a sampler thread reads the used heap
+  (`MemoryMXBean.getHeapMemoryUsage`) at a fixed interval, 10 ms as a
+  proposal, and a JFR recording adds the used heap before each collection
+  (`jdk.GCHeapSummary`). The observed peak is the highest of these values
+  during the load, minus the used heap of the idle instance. It is a proxy:
+  a peak between two samples without a collection can be missed. For 10
+  parallel operations it is the peak of the whole load, not the sum of single
+  peaks. #115 measures the sampling error with a prototype and fixes the
+  interval.
+* *Duration:* the wall-clock duration of each operation is recorded as an
+  input for the energy of memory (see below). It has no gate.
 * *Repetitions:* warm-up runs first, then 5 measured repetitions per
   operation, load and parallelism; the result contains the 5 values and their
   median.
@@ -170,7 +212,7 @@ The sections below give the details.
 ==== Browser: Playwright with CDP
 
 * *Where:* a private package in the npm workspace, for example
-  `packages/resource-measurement`, with Playwright as a development
+  `packages/resource-measurement`, with Playwright as a pinned development
   dependency. The throwaway prototype (#3) already used Playwright with
   Paged.js. The package is not a test package of Vitest and contributes no
   coverage.
@@ -178,33 +220,52 @@ The sections below give the details.
   served together with the preview HTML, fonts and assets by the inbound HTTP
   adapter of the backend, so that `Cache-Control` and versioned URLs of
   xref:adr-017-bereitstellung-der-schriften[ADR-017] apply as in operation.
-* *Preview metrics (QS-016):* each repetition starts in a fresh browser
-  context. A CDP session (`Performance.enable`, `Performance.getMetrics`)
-  reads TaskDuration and JSHeapUsedSize at the start and when the preview
-  reports the end of pagination; the end signal is the `postMessage` of the
-  iframe (xref:adr-014-isolation-der-vorschau-im-iframe[ADR-014]). If
-  Chromium runs the sandboxed iframe in a process of its own, the harness
-  reads the metrics from a CDP session of the frame as well and adds them.
-  Before JSHeapUsedSize is read, the harness triggers a garbage collection
-  through CDP, so the value is repeatable.
-* *Transferred bytes (QS-017):* the sum of the encoded body sizes from the
-  network events of Playwright (`request.sizes()`), for the first and the
-  second preview in the same context with the cache enabled. Responses served
-  from the cache count 0 bytes; the harness checks this against the CDP
-  network events and fails if a font or asset of the first preview is
-  transferred again.
+* *End of measurement:* the `postMessage` with which the iframe reports the
+  end of pagination (xref:adr-014-isolation-der-vorschau-im-iframe[ADR-014]).
+* *TaskDuration:* CDP `Performance.getMetrics` returns TaskDuration as the
+  cumulated seconds of the target. The value of a preview is the difference
+  between the start and the end of measurement in a fresh browser context.
+* *Targets counted once:* the harness reads the page target. It adds a frame
+  target only if Chromium runs the sandboxed iframe in a renderer process of
+  its own and the values of that process are not contained in the page
+  target. #116 tests this with an out-of-process iframe and records the
+  result; until then a frame value is reported but not added.
+* *JavaScript heap, two values:* the observed peak of JSHeapUsedSize, sampled
+  at a fixed interval during pagination without forcing a collection, and the
+  retained JSHeapUsedSize at the end, after a collection forced through CDP
+  (`HeapProfiler.collectGarbage`). Both are reported and both are subject to
+  the tolerance of QS-016, so a forced collection cannot hide a temporary
+  memory problem.
+* *Duration:* the wall-clock duration of pagination is recorded as an input
+  for the energy of the JavaScript heap. It has no gate.
+* *Transferred bytes (QS-017):* per request, the sizes from Playwright
+  (`request.sizes()`): request headers and body, response headers and the
+  encoded response body. A response served from the memory or disk cache
+  without a request on the network counts 0 bytes; a revalidation with
+  `304 Not Modified` counts its headers. The harness checks the cache state
+  against the CDP network events.
+* *Cold and warm:* the cold preview starts with an empty cache, the warm
+  preview follows in the same browser context with another letter of the
+  same letterhead. Both are measured and reported separately. The warm
+  preview must not request any font or asset that the cold preview loaded,
+  neither in full nor as a revalidation.
 * *Bundle size:* the files of the built packages, compressed with gzip in the
   same harness; no additional tool.
 * *Repetitions and output:* 5 repetitions with median, JSON in the same
   format as the backend.
 
-==== SCI per letter life cycle
+==== Carbon estimate per letter life cycle
 
-The formula follows the Software Carbon Intensity specification
-(ISO/IEC 21031):
+The estimate follows the method of the Software Carbon Intensity
+specification of the Green Software Foundation, published as ISO/IEC 21031.
+It is a model-based estimate from measured proxies and model assumptions, for
+trends of this product. It does not claim conformance with the standard and
+says nothing about the emissions of a real host installation.
 
 ----
-SCI = ((E × I) + M) per R
+O   = E × I                      operational emissions
+SCI = (O + M) per R
+operational SCI = O per R        partial value without M
 ----
 
 *R*, the functional unit, is the life cycle of one letter as in QS-019: one
@@ -214,31 +275,56 @@ retention is decided by the host (RB-10). The headline value uses the
 two-page letter of QS-012 with single operations; the worst-case letter is
 reported as a second line. The 10 parallel operations serve the gate only.
 
-*E*, the energy in kWh, is the sum of these parts. Server-side parts are
-multiplied by the PUE of the data center.
+*System boundary.* Included:
+
+* the work of the operation threads of the backend for preview, save and
+  download: CPU time and observed peak heap;
+* the pagination of the preview on a reference laptop of the clerk:
+  TaskDuration and JavaScript heap;
+* the transfer of the preview (warm, plus the share of the cold start), of the
+  save request and of the download of the PDF;
+* the storage of the PDF copies for the retention period;
+* the embodied emissions of the server, its memory, the storage and the
+  reference laptop for the share the letter uses.
+
+Not included, and named as such in the report:
+
+* the operation of the database and of the host's DMS beyond the storage
+  capacity of the PDF, and storage I/O;
+* GC, JIT and other threads of the JVM outside the operation threads (reported
+  separately, see above);
+* GPU, display, idle time and other processes of the clerk's device, and the
+  browser outside the measured target;
+* the host application's own work, network equipment (energy beyond the CCF
+  coefficient, and embodied), and the data center beyond the PUE;
+* the build pipeline; its runner minutes are reported separately.
+
+*E*, the energy in kWh, is the sum of these parts. Parts in the data center
+are multiplied by the PUE; the laptop is not.
 
 [cols="2,3,3", options="header"]
 |===
 | Part | Measured input | Conversion
-| CPU of the backend | CPU time of preview, save and download (QS-015) | CPU hours divided by the assumed utilization _u_ times the average power per vCPU at _u_: `min W + u × (max W − min W)`, as in CCF
-| Memory of the backend | peak heap in GB times the duration of the operation (QS-015) | GB hours times the CCF memory coefficient (0.000392 kWh per GB hour)
-| CPU in the browser | TaskDuration of the preview (QS-016) | busy hours times a configurable power of one busy core of the clerk's device
-| Memory in the browser | JSHeapUsedSize times the duration of pagination (QS-016) | GB hours times the CCF memory coefficient
-| Network | bytes of the preview (QS-017), of the save request and of the download (PDF size) | GB times the CCF network coefficient (0.001 kWh per GB)
-| Storage | PDF size times the number of copies times 6 years | TB hours times the CCF storage coefficient (SSD 1.2 Wh per TB hour)
+| CPU of the backend | CPU time of the operation threads (QS-015) | CPU hours divided by the utilization _u_ give the reserved vCPU hours; times the average power per vCPU at _u_, `min W + u × (max W − min W)`, as in CCF. Dividing by _u_ attributes the idle share of the server to the letter.
+| Memory of the backend | observed peak heap in GB times the duration of the operation (QS-015) | GB hours times the CCF memory coefficient (0.000392 kWh per GB hour)
+| CPU of the reference laptop | TaskDuration of the preview (QS-016) | busy hours times the power of one busy core of the reference laptop
+| Memory of the reference laptop | observed peak JavaScript heap times the duration of pagination (QS-016) | GB hours times the CCF memory coefficient
+| Network | bytes of the warm preview plus the cold-start share, of the save request and of the download (PDF size plus headers) | GB times the CCF network coefficient (0.001 kWh per GB)
+| Storage | PDF size times the number of copies times the retention | TB hours times the CCF coefficient for SSD (1.2 Wh per TB hour)
 |===
 
-The coefficients are taken from the CCF methodology at a pinned version and
-copied into the parameter file with source and date; the values above are the
-initial ones and are checked in #118.
+The cold start is amortized: the network part of the preview is
+`warm + (cold − warm) / n`, with _n_ the number of letters per session, a
+parameter of the model. The cold preview is also reported on its own.
 
-*I*, the carbon intensity of the grid, is the yearly value of the UBA for the
-German electricity mix in g CO~2~e per kWh, location-based as SCI requires.
-The parameter file records value, year, unit and source. When the UBA
-publishes a new year, a pull request updates the value.
+*I*, the carbon intensity of the grid, is the UBA value for the German
+electricity mix in g CO~2~e per kWh including upstream chains (proposal of
+the reviewer), location-based. The parameter file records value, reference
+year, location, unit and source. When the UBA publishes a new year, a pull
+request updates the value and the model version.
 
 *M*, the embodied emissions, is the share of the manufacturing emissions of
-the hardware that the letter uses, per component:
+the hardware that the letter uses:
 
 ----
 M = sum over components c of TE(c) × (TiR(c) / EL(c)) × (RR(c) / ToR(c))
@@ -246,51 +332,137 @@ M = sum over components c of TE(c) × (TiR(c) / EL(c)) × (RR(c) / ToR(c))
 
 with _TE_ the total embodied emissions of the component, _TiR_ the time
 reserved, _EL_ the expected lifetime, _RR_ the resources reserved and _ToR_
-the total resources of the component.
+the total resources of the component. M uses the same reserved quantities as
+E, so both are allocated consistently.
 
 [cols="2,3,3", options="header"]
 |===
-| Component | Allocation per letter | Initial parameters
-| CPU and the rest of the server | CPU time divided by _u_, as a share of all vCPUs of the reference server over its lifetime | embodied emissions of a reference server without memory and storage, number of vCPUs, lifetime 4 years (as in CCF)
-| Memory | GB seconds of the backend (as for E), as a share of the installed memory over its lifetime | embodied emissions per GB of memory, lifetime 4 years
-| Storage of the PDF | PDF size times the number of copies times 6 years, as a share of the capacity over its lifetime | embodied emissions per TB of SSD, lifetime 4 years; the 6 years span more than one generation of drives, the formula allows that
-| Clerk's device | TaskDuration as a share of the cores of the device over its lifetime | embodied emissions of a reference laptop, number of cores, lifetime
+| Component | Allocation per letter | Source of _TE_
+| Server without memory and storage | reserved vCPU hours (CPU time divided by _u_) as a share of all vCPUs of the reference server over its lifetime | Boavizta: CPU and the rest of the server (mainboard, power supply, chassis), once
+| Memory of the server | GB hours of the backend as a share of the installed memory over its lifetime | Boavizta: memory per GB
+| Storage of the PDF | PDF size times the number of copies times the retention, as a share of the capacity over its lifetime; the 6 years span more than one generation of drives, the formula allows that | Boavizta: SSD per TB, as a storage system separate from the reference server
+| Reference laptop | TaskDuration as a share of its cores over its lifetime | Boavizta or a manufacturer's footprint of a reference laptop, as a whole device
 |===
 
-The values of _TE_ come from the component data of Boavizta at a pinned
-version. Network equipment is outside the boundary, as in CCF. The report
-names the value “SCI” only when M is included with confirmed parameters;
-otherwise it names it “operational SCI” and shows M, if computed, as a
-separate, provisional line.
+The reference server is modelled without its own drives and memory, and the
+laptop as one device, so that no component is counted twice. Peak heap times
+duration and TaskDuration are proxies for the reserved memory and the use of
+the device, not the memory the host reserves or the total energy of the
+device; the report says so.
 
-*Parameters:* all values above, including retention, number of copies, PUE,
-utilization _u_, lifetimes, the power and embodied emissions of the clerk's
-device and the choice of the reference letter, are configurable in
-`src/quality/resources/sci-model.json`. Each value carries its unit and
-source. The report states the version of the parameter file it used.
+*Model assumptions confirmed by the owner (2026-12-03).* They are
+configurable, versioned model assumptions, not measurements of a real host
+installation:
+
+[cols="2,2", options="header"]
+|===
+| Assumption | Value
+| Lifetime of the server hardware, including memory and storage | 4 years
+| CPU utilization _u_ | 50 %
+| Retention of the PDF | 6 years
+| Storage medium | SSD
+| PDF copies in total | 2 (original plus one additional copy)
+| PUE of the data center | 1.4
+| Reference laptop | included in E and M
+|===
+
+Not yet quantified and added with sources in #118: power per busy core,
+number of cores, embodied emissions and lifetime of the reference laptop;
+vCPUs and embodied emissions of the reference server; letters per session
+_n_; the CCF coefficients and the UBA value at pinned versions.
+
+*Sensitivity:* the report also shows the SCI with 1 and with 3 PDF copies and
+with a lower and a higher PUE; the values of the variants are parameters of
+the model.
+
+*Parameter file and model version:* all values live in
+`src/quality/resources/sci-model.json`, each with unit and source, under a
+`modelVersion` that changes with every change of a value. The report states
+model version, sources, location and reference year. In the trend, a change
+of the model version is marked; values of different model versions are not
+compared without that mark.
+
+*Naming:* the report names the full value “SCI” only when M is included with
+parameters from sources confirmed in #118. Otherwise it shows the
+“operational SCI”, O per R, as a partial value, and M, if computed, on a
+separate provisional line.
+
+*Report:* the job summary of the run on `main` and the result as a JSON
+workflow artifact. The SCI result with its model version is also kept with
+the baseline on the branch `resource-baseline` (see below), which gives the
+lasting history. No commit on `main` is generated. The architecture
+documentation describes method and limits; it does not publish every run.
 
 ==== Baseline and budgets
+
+This section is the single place for storage and semantics of the baseline.
+ADR-029 decides the gate and refers to it.
 
 * *Format:* JSON with a JSON schema next to each file. Every measured value is
   one record with scenario, operation, reference load, parallelism, metric,
   unit, the 5 values and the median. The baseline also records its context:
-  commit of `main`, run ID, date, runner image, CPU model, Java, Node,
-  Chromium and Playwright versions.
-* *Budgets:* `src/quality/resources/budgets.json` on `main`. The owner sets the
-  absolute budgets after the first reference run (#119); they change only
-  through a pull request.
-* *Model parameters:* `src/quality/resources/sci-model.json` on `main`, also
-  changed only through a pull request.
-* *Baseline:* `baseline.json` on the branch `resource-baseline`, which holds
-  nothing else. The measurement job of a run on `main` writes the new file
-  after all measurements succeeded and commits it with a reference to the
-  commit of `main`. Only this job writes to the branch, with `contents: write`
-  for that job alone and a concurrency group, so two runs on `main` do not
-  overwrite each other. A failed run leaves the baseline unchanged. The
-  history of the branch is the series of runs on `main` that the report of
-  QS-019 compares against.
+  commit of `main`, run ID, date, runner image, CPU model, and the
+  comparability key (see below).
+* *Files on `main`,* changed only through a pull request, under
+  `src/quality/resources/`:
+** `budgets.json`: every expected metric with its absolute budget, `null`
+   until the owner sets the budgets after the first reference run (#119);
+** `sci-model.json`: the parameters of the carbon estimate.
+* *Files on the branch `resource-baseline`,* which holds nothing else:
+  `baseline.json` and `sci.json`. Only the measurement job of a run on `main`
+  writes them, with `contents: write` for that job alone.
+* *When the baseline is renewed:* only by a run on `main` that is
+** complete: every expected metric of `budgets.json` has a value;
+** successful: all measurement jobs passed without errors;
+** comparable: its comparability key equals the one of the baseline, or the
+   rebaselining rule applies;
+** within all budgets.
+* *No older revision over a newer one:* the job writes only if the commit of
+  the run descends from the commit of the current baseline
+  (`git merge-base --is-ancestor`). Writes run in one concurrency group
+  without cancellation and are pushed as a fast-forward of the branch; if the
+  push is rejected, the job fetches the branch and checks again.
+* *Over budget on `main`:* the run fails, alerts visibly through the failed
+  check on `main` and the job summary, which names the metrics, and leaves the
+  baseline unchanged. Budgets are never raised automatically; a budget
+  changes only through a pull request (owner decision, 2026-12-03).
+* *Initialization:* as long as the branch has no baseline, the first
+  complete, successful run on `main` within the budgets writes it. Until then
+  a pull request cannot be compared with a baseline; ADR-029 decides how the
+  gate reports that. The measurements of the pull request must still be
+  complete.
+* *New and missing metrics:* the expected metrics are those of
+  `budgets.json`. An expected metric without a value is a failure, in a pull
+  request as on `main`; a missing expected value never passes. A metric that
+  is new in `budgets.json` and not yet in the baseline is reported as new
+  without a comparison and enters the baseline with the next renewal. A
+  metric removed from `budgets.json` leaves the baseline with the next
+  renewal.
+* *Comparability key:* version of the measurement harness and of the result
+  schema, Java version and JVM options of the task, Node version, Playwright
+  and Chromium version, and the checksums of the reference loads. Runner
+  image and CPU model are recorded but are not part of the key; their effect
+  is the noise of R-011. The model version of the SCI is not part of the key
+  for the proxies.
+* *Rebaselining:* only through a reviewed pull request that changes the
+  comparability key on purpose, for example a new pinned version, and says so.
+  After its merge, the next complete, successful run on `main` within the
+  budgets writes a new baseline marked as rebaselined with the reason; the
+  previous one stays in the history of the branch. A run on `main` whose key
+  differs without such a change fails as not comparable and leaves the
+  baseline unchanged.
 * *Pull requests* read the baseline from the branch and keep their own result
-  as a workflow artifact. How the comparison decides is part of issue #114.
+  as a workflow artifact. How the comparison decides is part of ADR-029.
+
+==== Noise on shared runners
+
+The historic baseline of `main` stays the primary reference. Noise between
+runs is risk xref:r-011-noise-of-resource-measurements-on-shared-runners[R-011]:
+before the gate becomes productive, #115, #116 and #119 show that unchanged
+code repeats within the tolerances. If variance is proven for a metric, a
+controlled A/B measurement of merge base and head in the same job on the same
+runner is a diagnostic, and becomes part of the comparison only through an
+explicit rule in ADR-029, never as a silent replacement of the baseline.
 
 === Context
 
@@ -320,6 +492,8 @@ Forces from the repository:
 * *Storage:* the PDF is stored for years, in the library's database or the
   host's DMS (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]); the
   retention belongs to the host (RB-10).
+* *Workflow:* reviewed pull requests to `main`; the clock-out integrates the
+  branch `session-diary` into `main` by fast-forward.
 * *Rendering pipeline:* not implemented yet (#7). The backend measurement
   (#115) needs it; the browser measurement (#116) needs the preview HTML from
   the backend.
@@ -331,13 +505,15 @@ Forces from the repository:
   +5 %, TaskDuration +20 %. The noise of the tool must stay well below them.
 * *Coverage of the scenarios:* all metrics, reference loads and both
   parallelism levels, the preview inside the iframe, real HTTP caching.
+* *Honest proxies:* each value says what it covers and what it does not; a
+  missing value is never a passing value.
 * *Run time cost:* the measurement runs in pull requests and on `main`; it
   should not dominate the pipeline of about one minute per job.
 * *Fit with the build:* Gradle build-logic and configuration cache (ADR-009),
-  Java 21 and 25, the npm workspace, and the separation from the coverage gate
-  and from Vitest.
-* *Comprehensible estimate:* SCI from open, versioned sources with every
-  parameter visible and configurable.
+  the npm workspace, and the separation from the coverage gate and from
+  Vitest.
+* *Comprehensible estimate:* SCI from open, versioned sources with a stated
+  system boundary and every parameter visible and configurable.
 * *Workflow of the repository:* reviewed pull requests to `main`, the
   fast-forward of `session-diary` into `main`, no external services.
 
@@ -356,7 +532,7 @@ the same time; it has no portable CPU time per operation (`-prof perfnorm`
 needs Linux perf events, which hosted runners restrict); and the default
 forks and iterations take minutes per benchmark.
 
-===== Option B2: JUnit task with ThreadMXBean and JFR (proposed)
+===== Option B2: JUnit task with ThreadMXBean, heap sampling and JFR (proposed)
 
 As described above. The harness controls threads, loads and repetitions
 exactly as the scenarios describe them, and reuses the test infrastructure of
@@ -381,9 +557,9 @@ native agent does not fit the build-logic.
 ===== Option F1: Playwright with headless Chromium and CDP (proposed)
 
 As described above. Playwright drives the built package like a host would,
-reads CDP metrics from page and frame and sees every network response with
-its size and cache state. Costs: download of Chromium in the job, and a running
-backend for the preview HTML.
+reads CDP metrics and sees every network request with its size and cache
+state. Costs: download of Chromium in the job, and a running backend for the
+preview HTML.
 
 ===== Option F2: Vitest Browser Mode
 
@@ -416,9 +592,9 @@ no split into CPU, memory and storage, and storage has no embodied value.
 ===== Option M2: Boavizta component data (proposed)
 
 Boavizta publishes manufacturing impacts per component (CPU, memory per GB,
-SSD and HDD per capacity, the rest of the server) with an open methodology
-and versioned data. The values are copied into the parameter file; the build
-does not call a service.
+SSD and HDD per capacity, the rest of the server) and for end-user devices,
+with an open methodology and versioned data. The values are copied into the
+parameter file; the build does not call a service.
 
 ===== Option M3: Product carbon footprint of a reference server
 
@@ -468,12 +644,12 @@ unweighted.
 [.pugh-matrix]
 [cols="2,1,1,1,1", options="header"]
 |===
-| Criterion | B1 JMH | B2 JUnit + ThreadMXBean + JFR | B3 JFR only | B4 External profiler
+| Criterion | B1 JMH | B2 JUnit + ThreadMXBean + sampling and JFR | B3 JFR only | B4 External profiler
 | Exact allocated bytes (+3 %) | +1 | +1 | -1 | -1
 | CPU time per operation | 0 | +1 | 0 | 0
 | Reference loads, 10 started together, peak heap | -1 | +1 | 0 | -1
 | Run time cost | -1 | +1 | +1 | 0
-| Fit with build-logic, Java 21 and 25 | 0 | +1 | +1 | -1
+| Fit with build-logic and Java 21 | 0 | +1 | +1 | -1
 | Noise control on shared runners | +1 | 0 | 0 | -1
 s| Sum s| 0 s| +5 s| +1 s| -4
 |===
@@ -503,7 +679,7 @@ s| Sum s| +5 s| -2 s| 0 s| +4
 [cols="2,1,1,1,1", options="header"]
 |===
 | Criterion | M1 CCF | M2 Boavizta | M3 Server PCF | M4 No M
-| Allocation per component (CPU, memory, storage) | -1 | +1 | 0 | -1
+| Allocation per component (CPU, memory, storage, laptop) | -1 | +1 | 0 | -1
 | Completeness against SCI | 0 | +1 | +1 | -1
 | Open, versioned, reproducible source | +1 | +1 | 0 | 0
 | Consistency with the CCF energy coefficients | +1 | 0 | 0 | 0
@@ -539,37 +715,43 @@ replace them.
   the same JSON format for backend, browser and database.
 * The measurement does not slow down `./gradlew build`, `npm test` or the
   coverage gate, and does not distort them.
-* The SCI is reproducible: every input is a measured proxy or a parameter
-  with unit and source in the repository.
-* `main` contains only reviewed commits; the baseline still has a history.
+* The carbon estimate is reproducible: every input is a measured proxy or a
+  parameter with unit and source in the repository, and its boundary is
+  stated.
+* `main` contains only reviewed commits; the baseline still has a history,
+  and no older or incomplete run can replace it.
 
 ==== Negative
 
 * A new Gradle module, a convention plugin, an npm package and Playwright with
   Chromium as dependencies. The browser job needs a running backend.
-* The harness, not a framework, is responsible for warm-up and repetitions;
-  CPU time on shared runners may still vary between runs by more than the
-  tolerance of +15 %. Measured on one Java version only, a Java update of the
-  runner image can shift the baseline.
-* The SCI depends on many assumptions (utilization, PUE, copies, lifetimes,
-  device of the clerk). It is suitable for trends, not for absolute
-  statements, as QS-019 states.
-* One more branch with write access for the workflow.
+* The harness, not a framework, is responsible for warm-up, sampling and
+  repetitions. CPU time on shared runners may still vary between runs by more
+  than the tolerance (R-011).
+* The observed peaks are proxies; a short peak between two samples can be
+  missed.
+* The estimate depends on many model assumptions. It is suitable for trends,
+  not for absolute statements, as QS-019 states.
+* One more branch with write access for the workflow; a version update of the
+  measuring platform needs a deliberate rebaselining.
 
 ==== Neutral or Follow-Up
 
-* #115: module, convention plugin and task `measureResources` for QS-015;
-  needs the rendering pipeline (#7).
-* #116: Playwright package for QS-016 and QS-017, including the check whether
-  the sandboxed iframe runs in a process of its own.
+* #115: module, convention plugin and task `measureResources` for QS-015,
+  including the sampling error of the peak heap; needs the rendering
+  pipeline (#7).
+* #116: Playwright package for QS-016 and QS-017, including the test with an
+  out-of-process iframe.
 * #117: sizes of the tables for QS-018 in the result format of this ADR.
-* #118: parameter file with the initial values and sources, the SCI report on
-  `main`, and runner minutes from the jobs of the run via the GitHub API.
-* #114: the gate in ADR-011 compares the results with baseline and budgets.
-  If unchanged code on `main` varies by more than a tolerance between runs,
-  #114 can measure the merge base in the same job instead of using the stored
-  baseline.
-* #119: first reference run, budgets in `budgets.json`.
+* #118: `sci-model.json` with the confirmed assumptions, the missing values
+  of laptop and server with sources, the CCF coefficients and the UBA value at
+  pinned versions, the sensitivity variants, the report, and runner minutes
+  from the jobs of the run via the GitHub API.
+* #114 (ADR-029): the gate compares with baseline and budgets according to
+  the rules above and refers to this ADR.
+* #119: first reference run, proof of repeatability (R-011), budgets in
+  `budgets.json`.
+* QS-014 should use the same semantics of the observed peak heap.
 * The directory `src/quality/` extends the layout of ADR-009 under `src/`.
 
 === Impact
@@ -591,10 +773,10 @@ include::generated/adr-027-tools-for-resource-measurement-and-carbon-estimate-tr
 === Assumptions
 
 * The operations of the backend can be driven so that their work runs on
-  threads the harness knows; asynchronous work elsewhere is caught by the
-  cross-check over the whole JVM.
-* With fixed heap, fixed processor count and the same collector, the peak
-  heap repeats within the +10 % of QS-015.
+  threads the harness knows; other work shows in the separately reported
+  values of the whole JVM.
+* With fixed heap, fixed processor count and the same collector, the observed
+  peak heap repeats within the +10 % of QS-015; #115 checks this.
 * Headless Chromium on the runner stands for the clerk's browser (QS-016).
 * The measurement jobs take a few minutes each; #115 and #116 measure it.
 * The coefficients of CCF, the UBA value and the Boavizta data are good enough
@@ -603,38 +785,22 @@ include::generated/adr-027-tools-for-resource-measurement-and-carbon-estimate-tr
 
 === Open Questions
 
-* *Backend tool:* do you agree with the JUnit task with `ThreadMXBean` and JFR
-  (B2) instead of JMH?
-* *Java version of the measurement:* Java 21 (baseline, known host) as
-  proposed, or Java 25?
-* *Source of M:* Boavizta component data (M2) as proposed? Lifetimes of 4 years
-  for server, memory and storage?
-* *Clerk's device:* should the browser part include the device in E and M, with
-  a reference laptop, or only report TaskDuration and leave it out of the SCI?
-* *CPU energy:* attribute idle power to the letter through the utilization
-  _u_, with the CCF default of 50 %?
-* *Network in the life cycle:* count the second preview (warm cache) as
-  proposed, since the frontend and fonts are loaded once for many letters, or
-  the first?
-* *Storage:* how many copies of the PDF (replicas and backups), SSD or HDD,
-  and which PUE for the host's data center?
-* *Grid intensity:* the UBA value with upstream chains (CO~2~ equivalents) or
-  the direct CO~2~ emission factor?
-* *JSHeapUsedSize:* read after a forced garbage collection as proposed, which
-  measures the retained heap rather than the peak?
-* *Baseline:* branch `resource-baseline` (S2) as proposed, and JSON also for
-  the human-maintained budgets and parameters under `src/quality/resources/`?
-* *Report of QS-019:* job summary of the run on `main` plus the JSON as a
-  workflow artifact, or also a page of the architecture documentation?
-* *Noise:* should a risk be recorded that CPU time on shared runners exceeds
-  the tolerance between runs, or is the fallback in #114 enough?
+* *Sampling interval:* 10 ms for heap and JavaScript heap as a starting value;
+  #115 and #116 confirm it with the measured sampling error.
+* *Letters per session* _n_ for the amortization of the cold start: value set
+  in #118, confirmed by the owner.
+* *Repeatability criterion* of R-011, for example that the medians of 10 runs
+  of unchanged code stay within half the tolerance: to be confirmed in #119.
+* *Alert on `main`:* is the failed check with the job summary enough, or
+  should the workflow also open or update an issue?
 
 === Review Notes
 
-* Confirm or replace each recommendation: B2, F1, M2, S2 and the JSON format.
-* Answer the open questions; the answers decide the initial values in the
-  parameter file (#118).
-* The relation from ADR-011 to this ADR is added with issue #114 once both are
-  on `main`.
+* Confirm B2, F1, M2, S2 and the JSON format, which the owner wants to follow
+  in principle.
+* Node 24, the UBA value with upstream chains, the 10 ms interval and the
+  repeatability criterion are proposals of the review or of this draft, not
+  owner decisions.
 * The initial coefficients are quoted from the CCF methodology and must be
   checked against the pinned version in #118.
+* The relation from ADR-029 to this ADR is added with issue #114.
