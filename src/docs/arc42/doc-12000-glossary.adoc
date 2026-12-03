@@ -67,6 +67,7 @@ appear only in code.
 | Form A / Form B | form A / form B | Variants of the DIN 5008 business letter with different heights of the address field; default form B. | `LetterheadType.BUSINESS_FORM_A`, `BUSINESS_FORM_B`
 | PDF/A | PDF/A | ISO standard for PDFs suitable for long-term archiving; here part 2, level b. |
 | PDF/UA | PDF/UA | ISO standard for accessible PDFs; here PDF/UA-1. |
+| p95 (95. Perzentil) | p95 (95th percentile) | Response measure in quality scenarios: 95 % of the measured values are at most the threshold; the slowest 5 % may exceed it. Only meaningful over enough measurements; each scenario names how many. |
 |===
 
 [[document-terms]]
