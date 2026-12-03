@@ -13,15 +13,16 @@ package dieterbaier.letterwright.spi;
  * <p><b>Streams:</b> The stream in the {@link StoreRequest} belongs to the library. The host reads it within
  * {@link #store} and does not keep it beyond the call; the library closes it afterwards. If {@link #store} returns a
  * key, the host has read the stream completely, and the library reports a key for a stream that was not read completely
- * as a contract violation. The stream in {@link LoadResult.Found} belongs to the library from the moment
+ * as a contract violation. The stream cannot be skipped; {@code skip} with a positive count fails. The stream in {@link LoadResult.Found} belongs to the library from the moment
  * {@link #load} returns: the library reads it and closes it, also on errors. It reads at most the stored size plus one
  * byte and checks size and checksum before it delivers anything; a PDF that differs counts as changed and is not
  * delivered.
  *
  * <p><b>Outcomes and errors:</b> The methods declare no checked exceptions. “Missing” is a confirmed answer of the DMS
  * that there is no PDF for the key; a temporary failure, such as a timeout, is an exception and never “missing”. Every
- * exception is a technical error: on saving, nothing is saved; on downloading, the user gets an error; on a hard
- * deletion, the library rolls back and keeps the letter.
+ * exception is a technical error. On saving, the library persists no letter; a PDF the DMS has already stored stays
+ * there without a letter referring to it, and the host cleans it up as an orphaned PDF. On downloading, the user gets an
+ * error. On a hard deletion, the library rolls back and keeps the letter.
  */
 public interface DocumentStorage {
 

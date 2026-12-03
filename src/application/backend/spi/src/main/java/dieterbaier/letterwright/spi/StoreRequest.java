@@ -7,8 +7,8 @@ import java.util.UUID;
 /**
  * A PDF for the {@link DocumentStorage} to store, with the details the host needs to file it in its DMS.
  *
- * @param content the bytes of the PDF; the host reads them within {@link DocumentStorage#store} and does not close the
- *     stream
+ * @param content the bytes of the PDF; the host reads them completely within {@link DocumentStorage#store}, without
+ *     skipping, and need not close the stream
  * @param size the number of bytes in {@code content}, at least 1
  * @param letterId the ID of the letter the PDF will belong to; the letter does not exist yet
  * @param reference the business reference the letter is created for
