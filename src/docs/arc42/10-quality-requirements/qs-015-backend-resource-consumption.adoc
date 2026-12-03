@@ -5,7 +5,7 @@ title: 'Resource consumption of the backend per operation'
 status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'Preview, save and download of the reference letters stay within the CPU time, allocation and heap of the baseline and the absolute budget.'
 derived_from:
 - type: external
@@ -24,6 +24,10 @@ metadata_version: '1.0'
 === Status
 
 Proposed.
+
+Reviewed by the owner as a target description in PR #120 on 2026-12-03
+(issue #111). The scenario is accepted after the first reference run and the
+owner's confirmation of the absolute budgets (issue #119).
 
 Drafted with AI assistance from the clarification with the owner on
 2026-12-03 (xref:quality-goals[QG-006], epic #110). The tolerances of the

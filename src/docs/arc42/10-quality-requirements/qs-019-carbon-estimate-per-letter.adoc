@@ -2,10 +2,10 @@
 id: QS-019-carbon-estimate-per-letter
 type: QualityScenario
 title: 'Carbon estimate per letter'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: false
+reviewed: true
 summary: 'Every run on main reports the estimated carbon emissions of the life cycle of one letter, the PDF size and the runner minutes, without a gate.'
 derived_from:
 - type: external
@@ -23,7 +23,8 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted on 2026-12-03 by the owner after the review of PR #120
+(issue #111). The calculation is specified in issue #113.
 
 Drafted with AI assistance from the clarification with the owner on
 2026-12-03 (xref:quality-goals[QG-006], epic #110). The functional unit, the
