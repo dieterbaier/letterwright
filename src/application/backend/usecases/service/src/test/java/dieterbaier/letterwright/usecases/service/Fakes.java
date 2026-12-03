@@ -6,6 +6,8 @@ import dieterbaier.letterwright.domain.model.BusinessReference;
 import dieterbaier.letterwright.domain.model.LetterAction;
 import dieterbaier.letterwright.domain.model.Page;
 import dieterbaier.letterwright.domain.model.PageRequest;
+import dieterbaier.letterwright.domain.model.Pdf;
+import dieterbaier.letterwright.domain.model.PdfSize;
 import dieterbaier.letterwright.domain.model.TemplateAction;
 import dieterbaier.letterwright.domain.model.letter.DocumentReference;
 import dieterbaier.letterwright.domain.model.letter.DeletionDecision;
@@ -35,6 +37,11 @@ import dieterbaier.letterwright.usecases.out.SnapshotStore;
 import dieterbaier.letterwright.usecases.out.SaveOutcome;
 import dieterbaier.letterwright.usecases.out.SaveCallback;
 import dieterbaier.letterwright.usecases.out.TemplateRepository;
+import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -300,19 +307,31 @@ final class Fakes {
 
         final Map<DocumentReference, byte[]> stored = new LinkedHashMap<>();
         final List<Filing> filed = new ArrayList<>();
+        final List<TrackedStream> handedOut = new ArrayList<>();
         final List<DocumentReference> removalRequested = new ArrayList<>();
         Function<DocumentReference, ReadOutcome> reading = this::readIfStored;
         Function<DocumentReference, RemoveOutcome> removal = this::removeIfStored;
+        boolean streamsFail;
         int number;
         int read;
 
         @Override
-        public DocumentReference put(byte[] pdf, LetterId letter, BusinessReference reference,
+        public DocumentReference put(InputStream pdf, PdfSize size, LetterId letter, BusinessReference reference,
                 VersionReference letterTemplate, Instant created) {
             var document = new DocumentReference("store/" + ++number);
-            stored.put(document, pdf.clone());
-            filed.add(new Filing(document, letter, reference, letterTemplate, created));
+            try {
+                stored.put(document, pdf.readAllBytes());
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            filed.add(new Filing(document, size, letter, reference, letterTemplate, created));
             return document;
+        }
+
+        /** Stores a PDF as the use case "save letter" would, for letters that are set up as saved earlier. */
+        DocumentReference put(Pdf pdf, LetterId letter, BusinessReference reference, VersionReference letterTemplate,
+                Instant created) {
+            return put(pdf.content(), pdf.size(), letter, reference, letterTemplate, created);
         }
 
         @Override
@@ -348,7 +367,12 @@ final class Fakes {
 
         private ReadOutcome readIfStored(DocumentReference document) {
             byte[] pdf = stored.get(document);
-            return pdf == null ? new ReadOutcome.Missing() : new ReadOutcome.Found(pdf);
+            if (pdf == null) {
+                return new ReadOutcome.Missing();
+            }
+            var stream = new TrackedStream(pdf, streamsFail);
+            handedOut.add(stream);
+            return new ReadOutcome.Found(stream);
         }
 
         private RemoveOutcome removeIfStored(DocumentReference document) {
@@ -356,8 +380,34 @@ final class Fakes {
         }
     }
 
-    record Filing(DocumentReference document, LetterId letter, BusinessReference reference,
+    record Filing(DocumentReference document, PdfSize size, LetterId letter, BusinessReference reference,
             VersionReference letterTemplate, Instant created) {}
+
+    /** A stream of a stored PDF that records whether it was closed and can fail like a broken connection. */
+    static final class TrackedStream extends FilterInputStream {
+
+        boolean closed;
+        private final boolean failing;
+
+        TrackedStream(byte[] content, boolean failing) {
+            super(new ByteArrayInputStream(content.clone()));
+            this.failing = failing;
+        }
+
+        @Override
+        public int read(byte[] target, int offset, int length) throws IOException {
+            if (failing) {
+                throw new IOException("Connection to the DMS reset");
+            }
+            return super.read(target, offset, length);
+        }
+
+        @Override
+        public void close() throws IOException {
+            closed = true;
+            super.close();
+        }
+    }
 
     /**
      * Behaves like the persistence: saving the letter and consuming the snapshot happen in one step and only with an

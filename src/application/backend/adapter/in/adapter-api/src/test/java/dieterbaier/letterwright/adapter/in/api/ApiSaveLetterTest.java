@@ -9,6 +9,7 @@ import dieterbaier.letterwright.api.SaveResult;
 import dieterbaier.letterwright.api.LetterTemplateVersion;
 import dieterbaier.letterwright.domain.model.UserId;
 import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.PdfSize;
 import dieterbaier.letterwright.domain.model.letter.DocumentReference;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.domain.model.letter.LetterId;
@@ -47,7 +48,7 @@ class ApiSaveLetterTest {
             new dieterbaier.letterwright.domain.model.BusinessReference("Customer", "4711"),
             new VersionReference(new TemplateId(LETTERHEAD), VersionNumber.FIRST),
             new VersionReference(new TemplateId(REMINDER), new VersionNumber(2)), new DocumentReference("store/1"),
-            Checksum.of(new byte[] {1}), CREATED, new LetterState.Visible());
+            Checksum.of(new byte[] {1}), new PdfSize(1), CREATED, new LetterState.Visible());
 
     private final FakeTransactionManager transactions = new FakeTransactionManager();
     private final UseCase useCase = new UseCase(transactions);

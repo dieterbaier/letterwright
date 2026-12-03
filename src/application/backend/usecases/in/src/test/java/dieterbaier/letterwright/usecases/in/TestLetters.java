@@ -2,6 +2,7 @@ package dieterbaier.letterwright.usecases.in;
 
 import dieterbaier.letterwright.domain.model.BusinessReference;
 import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.PdfSize;
 import dieterbaier.letterwright.domain.model.letter.DocumentReference;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.domain.model.letter.LetterId;
@@ -20,7 +21,7 @@ final class TestLetters {
     static final Letter LETTER = Letter.restore(LetterId.generate(), SnapshotId.generate(),
             new BusinessReference("Customer", "4711"), new VersionReference(TemplateId.generate(), VersionNumber.FIRST),
             new VersionReference(TemplateId.generate(), VersionNumber.FIRST), new DocumentReference("store/1"),
-            Checksum.of(PDF), Instant.parse("2026-11-22T10:00:00Z"), new LetterState.Visible());
+            Checksum.of(PDF), new PdfSize(PDF.length), Instant.parse("2026-11-22T10:00:00Z"), new LetterState.Visible());
 
     private TestLetters() {
     }

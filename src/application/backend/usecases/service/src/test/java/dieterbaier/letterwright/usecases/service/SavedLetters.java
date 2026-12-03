@@ -1,7 +1,7 @@
 package dieterbaier.letterwright.usecases.service;
 
 import dieterbaier.letterwright.domain.model.BusinessReference;
-import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.Pdf;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.domain.model.letter.LetterId;
 import dieterbaier.letterwright.domain.model.letter.LetterState;
@@ -26,10 +26,10 @@ final class SavedLetters {
     }
 
     Letter save(BusinessReference reference, Instant created) {
-        byte[] pdf = ("%PDF " + reference.id() + " " + created).getBytes(StandardCharsets.UTF_8);
+        Pdf pdf = Pdf.of(("%PDF " + reference.id() + " " + created).getBytes(StandardCharsets.UTF_8));
         LetterId id = LetterId.generate();
         return letters.store(Letter.restore(id, SnapshotId.generate(), reference, letterhead, reminder,
-                documents.put(pdf, id, reference, reminder, created), Checksum.of(pdf), created,
+                documents.put(pdf, id, reference, reminder, created), pdf.checksum(), pdf.size(), created,
                 new LetterState.Visible()));
     }
 

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dieterbaier.letterwright.domain.model.UserId;
 import dieterbaier.letterwright.domain.model.BusinessReference;
 import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.PdfSize;
 import dieterbaier.letterwright.domain.model.letter.DocumentReference;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.domain.model.letter.LetterId;
@@ -50,7 +51,7 @@ class LetterwrightAutoConfigurationTest {
     private static final Letter LETTER = Letter.restore(LetterId.generate(), SnapshotId.generate(),
             new BusinessReference("Customer", "4711"), new VersionReference(TemplateId.generate(), VersionNumber.FIRST),
             new VersionReference(TemplateId.generate(), VersionNumber.FIRST), new DocumentReference("store/1"),
-            Checksum.of(new byte[] {1}), Instant.parse("2026-11-25T10:00:00Z"), new LetterState.Visible());
+            Checksum.of(new byte[] {1}), new PdfSize(1), Instant.parse("2026-11-25T10:00:00Z"), new LetterState.Visible());
 
     private final ApplicationContextRunner context = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(LetterwrightAutoConfiguration.class));

@@ -3,6 +3,8 @@ package dieterbaier.letterwright.usecases.out;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +14,7 @@ class ReadOutcomeTest {
 
     @Test
     void everyOutcomeIsDistinguishable() {
-        assertThat(Stream.of(new ReadOutcome.Found(PDF.clone()), new ReadOutcome.Missing())
+        assertThat(Stream.of(new ReadOutcome.Found(new ByteArrayInputStream(PDF)), new ReadOutcome.Missing())
                 .map(outcome -> switch (outcome) {
                     case ReadOutcome.Found found -> "found";
                     case ReadOutcome.Missing missing -> "missing";
@@ -20,13 +22,10 @@ class ReadOutcomeTest {
     }
 
     @Test
-    void theFoundPdfCannotBeChangedFromOutside() {
-        byte[] pdf = PDF.clone();
-        var found = new ReadOutcome.Found(pdf);
-        pdf[0] = 9;
-        found.pdf()[1] = 9;
+    void aFoundOutcomeHandsOverTheStreamAsTheStoreDeliversIt() {
+        InputStream stream = new ByteArrayInputStream(PDF);
 
-        assertThat(found.pdf()).containsExactly(PDF);
+        assertThat(new ReadOutcome.Found(stream).pdf()).isSameAs(stream);
     }
 
     @Test

@@ -7,6 +7,8 @@ import dieterbaier.letterwright.domain.model.UserId;
 import dieterbaier.letterwright.domain.model.DataContext;
 import dieterbaier.letterwright.domain.model.BusinessReference;
 import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.Pdf;
+import dieterbaier.letterwright.domain.model.PdfSize;
 import dieterbaier.letterwright.domain.model.LetterAction;
 import dieterbaier.letterwright.domain.model.letter.DocumentReference;
 import dieterbaier.letterwright.domain.model.letter.DeletionDecision;
@@ -92,8 +94,10 @@ class SaveLetterServiceTest {
         byte[] pdf = documents.stored.get(saved.document());
         assertThat(new String(pdf, StandardCharsets.UTF_8)).isEqualTo("<header/><p>Erika Mustermann GmbH</p>");
         assertThat(saved.pdfChecksum()).isEqualTo(Checksum.of(pdf));
+        assertThat(saved.pdfSize()).isEqualTo(new PdfSize(pdf.length));
         assertThat(documents.filed).as("filed with the letter it belongs to").containsExactly(new Fakes.Filing(
-                saved.document(), saved.id(), CUSTOMER_4711, snapshot.letterTemplate(), clock.now));
+                saved.document(), new PdfSize(pdf.length), saved.id(), CUSTOMER_4711, snapshot.letterTemplate(),
+                clock.now));
     }
 
     @Test
@@ -244,7 +248,7 @@ class SaveLetterServiceTest {
         // Given: a second request consumes the snapshot while this one generates its PDF
         LetterFromSnapshot ofTheSecondRequest = Letter.fromSnapshot(LetterId.generate(),
                 snapshots.load(previewOfErika).orElseThrow(), new DocumentReference("store/second"),
-                Checksum.of(new byte[] {1}), clock.now);
+                Pdf.of(new byte[] {1}), clock.now);
         letters.before = () -> letters.adopt(ofTheSecondRequest);
 
         var result = saving.save(ERIKA, previewOfErika);
@@ -289,12 +293,12 @@ class SaveLetterServiceTest {
     @ValueSource(strings = {"hard", "logical"})
     void ifTheLetterOfAConcurrentRequestIsDeletedNothingIsSaved(String kind) {
         // Given: a second request saves the same preview, and its letter is deleted before this one saves
-        byte[] pdfOfTheSecond = {1};
+        Pdf pdfOfTheSecond = Pdf.of(new byte[] {1});
         LetterId second = LetterId.generate();
         Snapshot snapshot = snapshots.load(previewOfErika).orElseThrow();
         LetterFromSnapshot ofTheSecondRequest = Letter.fromSnapshot(second, snapshot,
                 documents.put(pdfOfTheSecond, second, CUSTOMER_4711, snapshot.letterTemplate(), clock.now),
-                Checksum.of(pdfOfTheSecond), clock.now);
+                pdfOfTheSecond, clock.now);
         letters.before = () -> {
             letters.adopt(ofTheSecondRequest);
             delete(ofTheSecondRequest.letter().id(), kind);
@@ -355,7 +359,7 @@ class SaveLetterServiceTest {
     private Optional<Letter> lose(LosingPath path, Runnable storeBehaviour) {
         LetterFromSnapshot faster = Letter.fromSnapshot(LetterId.generate(),
                 snapshots.load(previewOfErika).orElseThrow(), new DocumentReference("store/faster"),
-                Checksum.of(new byte[] {1}), clock.now);
+                Pdf.of(new byte[] {1}), clock.now);
         letters.before = () -> {
             switch (path) {
                 case SNAPSHOT_NO_LONGER_EXISTS -> preview.update(ERIKA, CUSTOMER_4711, reminder.id(), previewOfErika);

@@ -2,6 +2,8 @@ package dieterbaier.letterwright.domain.model.letter;
 
 import dieterbaier.letterwright.domain.model.BusinessReference;
 import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.Pdf;
+import dieterbaier.letterwright.domain.model.PdfSize;
 import dieterbaier.letterwright.domain.model.snapshot.Snapshot;
 import dieterbaier.letterwright.domain.model.snapshot.SnapshotId;
 import dieterbaier.letterwright.domain.model.template.VersionReference;
@@ -11,8 +13,9 @@ import org.jmolecules.ddd.annotation.AggregateRoot;
 import org.jmolecules.ddd.annotation.Identity;
 
 /**
- * A document created from a letter template and stored. The PDF, its checksum and the template versions used are
- * stored; a letter is never rendered again (ADR-007).
+ * A document created from a letter template and stored. The PDF, its checksum, its size and the template versions
+ * used are stored; a letter is never rendered again (ADR-007). Checksum and size let the download check the PDF before
+ * delivering it (ADR-026).
  *
  * <p>Every letter knows the snapshot it was created from. There is at most one letter per snapshot so that saving the
  * same preview again does not create a second one (ADR-021).
@@ -31,12 +34,13 @@ public final class Letter {
     private final VersionReference letterTemplate;
     private final DocumentReference document;
     private final Checksum pdfChecksum;
+    private final PdfSize pdfSize;
     private final Instant created;
     private final LetterState state;
 
     private Letter(LetterId id, SnapshotId snapshot, BusinessReference reference, VersionReference letterhead,
-            VersionReference letterTemplate, DocumentReference document, Checksum pdfChecksum, Instant created,
-            LetterState state) {
+            VersionReference letterTemplate, DocumentReference document, Checksum pdfChecksum, PdfSize pdfSize,
+            Instant created, LetterState state) {
         this.id = Validate.required(id, "The ID of the letter");
         this.snapshot = Validate.required(snapshot, "The snapshot of the letter");
         this.reference = Validate.required(reference, "The business reference of the letter");
@@ -44,6 +48,7 @@ public final class Letter {
         this.letterTemplate = Validate.required(letterTemplate, "The letter template version of the letter");
         this.document = Validate.required(document, "The document reference of the letter");
         this.pdfChecksum = Validate.required(pdfChecksum, "The checksum of the PDF");
+        this.pdfSize = Validate.required(pdfSize, "The size of the PDF");
         this.created = Validate.required(created, "The creation time of the letter");
         this.state = Validate.required(state, "The state of the letter");
     }
@@ -59,22 +64,23 @@ public final class Letter {
      * @throws IllegalStateException if the snapshot has expired at {@code now} or is already consumed
      */
     public static LetterFromSnapshot fromSnapshot(
-            LetterId id, Snapshot snapshot, DocumentReference document, Checksum pdfChecksum, Instant now) {
+            LetterId id, Snapshot snapshot, DocumentReference document, Pdf pdf, Instant now) {
         Validate.required(snapshot, "The snapshot");
+        Validate.required(pdf, "The PDF");
         if (snapshot.isExpired(Validate.required(now, "The time"))) {
             throw new IllegalStateException("Snapshot " + snapshot.id().value() + " has expired");
         }
         Snapshot consumed = snapshot.consumed();
         return new LetterFromSnapshot(new Letter(id, snapshot.id(), snapshot.reference(), snapshot.letterhead(),
-                snapshot.letterTemplate(), document, pdfChecksum, now, new LetterState.Visible()),
+                snapshot.letterTemplate(), document, pdf.checksum(), pdf.size(), now, new LetterState.Visible()),
                 consumed);
     }
 
     public static Letter restore(LetterId id, SnapshotId snapshot, BusinessReference reference,
             VersionReference letterhead, VersionReference letterTemplate, DocumentReference document,
-            Checksum pdfChecksum, Instant created, LetterState state) {
-        return new Letter(id, snapshot, reference, letterhead, letterTemplate, document, pdfChecksum, created,
-                state);
+            Checksum pdfChecksum, PdfSize pdfSize, Instant created, LetterState state) {
+        return new Letter(id, snapshot, reference, letterhead, letterTemplate, document, pdfChecksum, pdfSize,
+                created, state);
     }
 
     /**
@@ -87,8 +93,8 @@ public final class Letter {
         if (state instanceof LetterState.LogicallyDeleted) {
             throw new IllegalStateException("Letter " + id.value() + " is already logically deleted");
         }
-        return new Letter(id, snapshot, reference, letterhead, letterTemplate, document, pdfChecksum, created,
-                new LetterState.LogicallyDeleted(Validate.required(now, "The time")));
+        return new Letter(id, snapshot, reference, letterhead, letterTemplate, document, pdfChecksum, pdfSize,
+                created, new LetterState.LogicallyDeleted(Validate.required(now, "The time")));
     }
 
     public boolean isVisible() {
@@ -121,6 +127,10 @@ public final class Letter {
 
     public Checksum pdfChecksum() {
         return pdfChecksum;
+    }
+
+    public PdfSize pdfSize() {
+        return pdfSize;
     }
 
     public Instant created() {

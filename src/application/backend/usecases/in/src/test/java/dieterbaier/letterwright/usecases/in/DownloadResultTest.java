@@ -5,6 +5,7 @@ import static dieterbaier.letterwright.usecases.in.TestLetters.LETTER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import dieterbaier.letterwright.domain.model.Pdf;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
@@ -13,7 +14,7 @@ class DownloadResultTest {
     /** This is how an inbound adapter tells the results apart; the compiler checks that none is missing. */
     @Test
     void everyResultIsDistinguishable() {
-        assertThat(Stream.of(new DownloadResult.Delivered(LETTER, PDF.clone()), new DownloadResult.Unknown(),
+        assertThat(Stream.of(new DownloadResult.Delivered(LETTER, Pdf.of(PDF)), new DownloadResult.Unknown(),
                 new DownloadResult.PdfMissing(), new DownloadResult.PdfChanged())
                 .map(result -> switch (result) {
                     case DownloadResult.Delivered delivered -> 200;
@@ -24,19 +25,16 @@ class DownloadResultTest {
     }
 
     @Test
-    void theDeliveredPdfCannotBeChangedFromOutside() {
-        byte[] pdf = PDF.clone();
-        var delivered = new DownloadResult.Delivered(LETTER, pdf);
-        pdf[0] = 9;
-        delivered.pdf()[1] = 9;
+    void theDeliveredResultCarriesLetterAndCheckedPdf() {
+        var delivered = new DownloadResult.Delivered(LETTER, Pdf.of(PDF));
 
-        assertThat(delivered.pdf()).containsExactly(PDF);
         assertThat(delivered.letter()).isEqualTo(LETTER);
+        assertThat(delivered.pdf()).isEqualTo(Pdf.of(PDF));
     }
 
     @Test
     void requiredAttributes() {
-        assertThatThrownBy(() -> new DownloadResult.Delivered(null, PDF)).hasMessageContaining("letter");
+        assertThatThrownBy(() -> new DownloadResult.Delivered(null, Pdf.of(PDF))).hasMessageContaining("letter");
         assertThatThrownBy(() -> new DownloadResult.Delivered(LETTER, null)).hasMessageContaining("PDF");
     }
 }

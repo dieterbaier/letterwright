@@ -3,7 +3,7 @@ package dieterbaier.letterwright.domain.model.letter;
 import static dieterbaier.letterwright.domain.model.Checks.rejects;
 import static dieterbaier.letterwright.domain.model.TestData.NOW;
 
-import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.Pdf;
 import dieterbaier.letterwright.domain.model.TestData;
 import dieterbaier.letterwright.domain.model.snapshot.Snapshot;
 import java.nio.charset.StandardCharsets;
@@ -13,7 +13,7 @@ class LetterFromSnapshotTest {
 
     private final Snapshot snapshot = TestData.snapshot();
     private final DocumentReference document = new DocumentReference("store/1");
-    private final Checksum pdf = Checksum.of("%PDF-1.7".getBytes(StandardCharsets.US_ASCII));
+    private final Pdf pdf = Pdf.of("%PDF-1.7".getBytes(StandardCharsets.US_ASCII));
 
     @Test
     void requiredAttributesOfTheResult() {
