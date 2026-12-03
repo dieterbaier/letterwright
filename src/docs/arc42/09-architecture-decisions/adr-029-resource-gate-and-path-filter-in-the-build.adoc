@@ -15,6 +15,9 @@ derived_from:
   description: 'Issue #114: change ADR-011 with the resource gate, the path filter and the override label'
   uri: https://github.com/dieterbaier/letterwright/issues/114
 - type: external
+  description: 'Owner decision of 2026-12-03 on PR #122: physical database size is reported only, without a gate'
+  uri: https://github.com/dieterbaier/letterwright/pull/122
+- type: external
   description: 'Architecture review and binding owner decisions of 2026-12-03 on PR #121: approval of accepted-regression, budget overrun on main, fail-closed gate, platform, baseline in ADR-027'
   uri: https://github.com/dieterbaier/letterwright/pull/121
 tags:
@@ -101,10 +104,11 @@ From the clarification of epic #110:
 | Peak heap | +10 % | xref:qs-015-backend-resource-consumption[QS-015]
 | CPU time | +15 % | xref:qs-015-backend-resource-consumption[QS-015]
 | Browser TaskDuration | +20 % | xref:qs-016-preview-resource-consumption-in-the-browser[QS-016]
-| JSHeapUsedSize | +10 % | xref:qs-016-preview-resource-consumption-in-the-browser[QS-016]
-| Transferred bytes | +5 % | xref:qs-017-transferred-bytes[QS-017]
+| JSHeapUsedSize, both the observed peak and the retained heap | +10 % each | xref:qs-016-preview-resource-consumption-in-the-browser[QS-016]
+| Transferred bytes, both the cold and the warm preview | +5 % each | xref:qs-017-transferred-bytes[QS-017]
 | Bundle size | +5 % | xref:qs-017-transferred-bytes[QS-017]
 | Bytes per snapshot | +3 % | xref:qs-018-growth-of-database-and-template-versions[QS-018]
+| Physical database size (pages, indexes, LOB, free space) per supported database and reference stimulus | none, reported only | xref:qs-018-growth-of-database-and-template-versions[QS-018]
 |===
 * *Absolute budgets:* every value also gets an absolute budget, set after the
   first reference run on `main` as the measured value plus 20 % headroom and
@@ -128,6 +132,11 @@ Binding owner decisions of 2026-12-03 on PR #121:
   After the merge, the baseline follows.
 * *Budget overrun on `main`:* the build fails and the previous baseline stays
   unchanged. Budgets are never raised automatically.
+* *Physical database size:* measured and reported per supported database and
+  reference stimulus, without a gate and without the +3 % tolerance (decision
+  on PR #122). A budget and possibly a gate are decided after reliable,
+  reproducible measurements (issues #117 and #119). The +3 % tolerance for
+  bytes per snapshot stays.
 
 ==== Recommended by the architecture review
 
@@ -139,7 +148,17 @@ individual owner decisions; this ADR proposes them for acceptance.
   `git diff --name-status` against the merge base of the pull request. Added,
   deleted and renamed files count with both old and new path. The jobs
   `backend`, `frontend`, `resources` and `resource-verdict` run only when the
-  filter says they are needed, through `if:` on the job.
+  filter says they are needed, through `if:` on the job. The workflow has
+  these jobs:
+** `changes`: determines the changed paths.
+** `backend` and `frontend`: the gates of ADR-011 in their compatibility
+   matrix.
+** `resources`: measures, without write permission.
+** `resource-verdict`: compares and decides.
+** `gate`: aggregates all of the above.
+** `baseline-publish`: runs only on `main`, needs `gate` and runs only if
+   `gate` succeeded. It is the only job with `contents: write`. It publishes
+   the baseline as ADR-027 (issue #113) defines.
 . *The filter fails closed.*
 ** On a push to `main`, everything runs.
 ** Shared build files run everything: the Gradle wrapper, build scripts,
@@ -182,26 +201,51 @@ individual owner decisions; this ADR proposes them for acceptance.
 . *How `resource-verdict` checks an approval (option L1).* It reads the
   labels and comments through the GitHub API at run time, not from the event
   payload, which is stale on a re-run. It accepts an approval only if the
-  label `accepted-regression` is set and a comment of the owner's account
-  records the approval with the current head commit, every metric that
-  violates its tolerance or budget, and the reason with QG-001, QG-002 or
-  QG-004. A comment for another head commit does not count. The `admin`
+  label `accepted-regression` is set and a structured pull request comment of
+  the owner's account records the approval with the current head commit,
+  every metric that violates its tolerance or budget, and the reason with
+  QG-001, QG-002 or QG-004. A structured comment is enough; no additional
+  review format is needed. A comment for another head commit does not count. The `admin`
   permission of the account that sets the label is checked, but it is no
   technical proof of a human approval: agents work with the owner's
   credentials. The human part is secured by the project rule in `AGENTS.md`
   and by the audit trail in the pull request.
-. *Baseline.* Storage and semantics of the baseline belong to ADR-027
-  (issue #113): the branch `resource-baseline`, written only after a complete,
-  successful and comparable run on `main` within the budgets, never
-  overwritten by an older run, with rules for initialization, new or missing
-  metrics and rebaselining. This ADR decides no second time. It fixes only how
-  the gate behaves:
-** A missing expected value never passes.
-** On `main`, the gate compares with the budgets and fails on an overrun,
-   visibly in the run and its summary; the baseline stays unchanged. The
-   tolerance comparison on `main` is reported, not gated, because the pull
-   request already passed it or was approved. That is how the baseline follows
-   an accepted regression.
+. *Baseline: `main` side in ADR-027.* ADR-027 (issue #113) owns the `main`
+  side and the baseline: the branch `resource-baseline` and its publication by
+  `baseline-publish` after a successful `gate`, fast-forward only with an
+  ancestor and compare-and-swap check, so that an older run never overwrites
+  a newer one, also not for the same commit. A failed or cancelled verdict, a
+  failed `gate` or a missing artifact leave the baseline unchanged. This ADR
+  decides no second time.
+. *Expected metrics and comparability.* The expected metric list and the
+  comparability key live in the reviewed files under `src/quality/resources/`.
+  In `budgets.json`, every expected metric has the kind `gate` or `report`.
+  Physical database size, SCI, runner minutes and JVM-wide GC and JIT values
+  are `report`. A missing expected value of either kind fails closed.
+  Shrinking the list, redefining or dropping a metric, or changing the key is
+  a deliberate rebaselining, possible only through a reviewed pull request,
+  never silently.
+. *Pull request side: three cases.* `resource-verdict` distinguishes:
+.. *Bootstrap:* `resource-baseline` has no baseline yet. The measurement must
+   be complete and valid, and budgets are checked as far as they are set. The
+   verdict states visibly "no regression comparison" and passes otherwise.
+.. *Deliberate rebaselining:* the pull request changes the comparability key
+   or metric definitions in the files under `src/quality/resources/`. For the
+   affected metrics there is no regression comparison; the verdict states
+   that visibly and never fakes one. Budgets are checked. The pull request
+   needs the owner's explicit approval as a structured pull request comment
+   for the head commit, naming the affected metrics and the reason, in the
+   same form as for `accepted-regression`. After the merge, the first
+   successful run on `main` publishes the baseline under the new key, so a
+   new measuring context is never locked out.
+.. *Unexpected mismatch:* a key mismatch or a missing expected value without
+   such a declared change fails closed.
+. *Gate on `main`.* On `main`, the gate compares with the budgets and fails on
+  an overrun; the baseline stays unchanged. The tolerance comparison on `main`
+  is reported, not gated, because the pull request already passed it or was
+  approved. That is how the baseline follows an accepted regression. The alarm
+  is a red check with a meaningful job summary; no issue is opened
+  automatically.
 . *Noise.* The historical baseline of `main` stays the primary comparison.
   The risk that CPU time or TaskDuration vary on shared runners is tracked as
   R-011 (issue #113). Before the gate fails pull requests, a series of runs
@@ -215,8 +259,12 @@ individual owner decisions; this ADR proposes them for acceptance.
   decided separately later.
 . *Signal, not yet a barrier.* `main` has neither branch protection nor a
   ruleset. Until required checks exist, `gate` is a signal and does not
-  technically prevent a merge. Making `gate` and the documentation check
-  required checks is a follow-up.
+  technically prevent a merge. Making `gate` and the documentation check of
+  `architekturdoku.yml` required checks is an explicit follow-up, done at the
+  latest before the resource gate becomes binding.
+. *Left to the implementation issues.* The concrete list of paths that are
+  irrelevant for `build.yml` (issues #115 to #117) and the proof of
+  repeatability before the gate becomes binding (issue #119, R-011).
 
 The measuring tools and the format of the result and baseline files are
 decided in ADR-027 (issue #113). This ADR decides only how the build uses them.
@@ -415,7 +463,8 @@ environment allows self-review; L4 would still not use the label.
   comment of `build.yml`, which still rejects a path filter.
 * Create the label `accepted-regression` in the repository.
 * Enable branch protection or a ruleset with `gate` and the documentation
-  check of `architekturdoku.yml` as required checks.
+  check of `architekturdoku.yml` as required checks, at the latest before the
+  resource gate becomes binding.
 * Decide later whether `architekturdoku.yml` gets a path filter.
 
 === Impact
@@ -442,19 +491,15 @@ include::generated/adr-029-resource-gate-and-path-filter-in-the-build-traceabili
 
 === Open Questions
 
-* Form of the approval record: a pull request comment with head commit,
-  metrics and reason is proposed. Would the owner rather use a pull request
-  review?
-* How many runs and which spread prove the measurements repeatable before the
-  gate fails pull requests? Belongs to R-011 (issue #113).
-* When are branch protection or a ruleset enabled, and with which required
-  checks?
-* The list of paths that are irrelevant for `build.yml` is reviewed with its
-  implementation (issues #115 to #117).
+* None for the decision. The architecture review answered the former
+  questions with recommendations, which are part of the decision above: a
+  structured pull request comment as the record of an approval, required
+  checks for `gate` and the documentation check before the resource gate
+  becomes binding, and the path list and the proof of repeatability in the
+  implementation issues #115 to #117 and #119.
 
 === Review Notes
 
 Before acceptance, the owner confirms the recommendations of the architecture
-review and the proposals of this draft, and answers the open questions. After
-acceptance, ADR-011 can get a review note that points to this ADR; its
-accepted text is not rewritten.
+review and the proposals of this draft. After acceptance, ADR-011 can get a
+review note that points to this ADR; its accepted text is not rewritten.
