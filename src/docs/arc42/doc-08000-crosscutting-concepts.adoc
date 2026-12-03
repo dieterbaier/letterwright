@@ -5,7 +5,7 @@ title: 'Crosscutting Concepts'
 status: draft
 owner: 'Architecture'
 created: '2026-11-14'
-reviewed: false
+reviewed: true
 generated: false
 summary: 'Threat model, security, testing, observability, error handling, accessibility, domain model with aggregates and state lifecycles, and placeholders.'
 tags:
