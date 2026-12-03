@@ -1,31 +1,18 @@
 package dieterbaier.letterwright.usecases.in;
 
+import dieterbaier.letterwright.domain.model.Pdf;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.validation.Validate;
 
 /** The outcome of downloading a letter. Only {@link Delivered} contains a PDF. */
 public sealed interface DownloadResult {
 
-    /**
-     * The PDF with the same checksum as when it was saved. A class instead of a record, because a record compares and
-     * hands out an array by reference.
-     */
-    final class Delivered implements DownloadResult {
+    /** The PDF with the same size and checksum as when it was saved (QS-008, ADR-026). */
+    record Delivered(Letter letter, Pdf pdf) implements DownloadResult {
 
-        private final Letter letter;
-        private final byte[] pdf;
-
-        public Delivered(Letter letter, byte[] pdf) {
-            this.letter = Validate.required(letter, "The letter");
-            this.pdf = Validate.required(pdf, "The PDF").clone();
-        }
-
-        public Letter letter() {
-            return letter;
-        }
-
-        public byte[] pdf() {
-            return pdf.clone();
+        public Delivered {
+            Validate.required(letter, "The letter");
+            Validate.required(pdf, "The PDF");
         }
     }
 
@@ -42,8 +29,8 @@ public sealed interface DownloadResult {
     record PdfMissing() implements DownloadResult {}
 
     /**
-     * The document store delivers bytes with a checksum other than when saving. They are not delivered, because the
-     * library hands out only the PDF that was checked (ADR-007, QS-008).
+     * The document store delivers more bytes, fewer bytes or bytes with another checksum than when saving. Nothing is
+     * delivered, because the library hands out only the PDF that was checked (ADR-007, QS-008, ADR-026).
      */
     record PdfChanged() implements DownloadResult {}
 }

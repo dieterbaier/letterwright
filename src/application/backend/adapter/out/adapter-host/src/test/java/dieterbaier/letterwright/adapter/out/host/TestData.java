@@ -4,6 +4,7 @@ import dieterbaier.letterwright.domain.model.UserId;
 import dieterbaier.letterwright.domain.model.letter.DocumentReference;
 import dieterbaier.letterwright.domain.model.BusinessReference;
 import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.PdfSize;
 import dieterbaier.letterwright.domain.model.letter.LetterId;
 import dieterbaier.letterwright.domain.model.letter.LetterState;
 import dieterbaier.letterwright.domain.model.letter.Letter;
@@ -27,7 +28,7 @@ final class TestData {
     static final Letter LETTER = Letter.restore(LetterId.generate(), SnapshotId.generate(), CUSTOMER,
             new VersionReference(TemplateId.generate(), VersionNumber.FIRST),
             new VersionReference(REMINDER.id(), VersionNumber.FIRST), new DocumentReference("store/1.pdf"),
-            Checksum.of("pdf".getBytes(StandardCharsets.UTF_8)), CREATED, new LetterState.Visible());
+            Checksum.of("pdf".getBytes(StandardCharsets.UTF_8)), new PdfSize(3), CREATED, new LetterState.Visible());
 
     /**
      * This is how user, reference and payment reminder look in the SPI. Built by hand and not via {@link Mapping}, so

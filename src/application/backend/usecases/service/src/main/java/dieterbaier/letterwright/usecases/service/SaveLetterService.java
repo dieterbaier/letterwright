@@ -7,7 +7,7 @@ import dieterbaier.letterwright.domain.model.letter.CallbackResult;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.domain.model.letter.LetterFromSnapshot;
 import dieterbaier.letterwright.domain.model.letter.LetterId;
-import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.Pdf;
 import dieterbaier.letterwright.domain.model.snapshot.Snapshot;
 import dieterbaier.letterwright.domain.model.snapshot.SnapshotId;
 import dieterbaier.letterwright.domain.model.snapshot.SnapshotState;
@@ -28,6 +28,9 @@ import dieterbaier.letterwright.usecases.out.SaveOutcome;
 import dieterbaier.letterwright.usecases.out.SaveCallback;
 import dieterbaier.letterwright.usecases.out.SnapshotStore;
 import dieterbaier.letterwright.usecases.out.TemplateRepository;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
@@ -110,16 +113,15 @@ public final class SaveLetterService implements SaveLetter {
                 .number()).orElseThrow(() -> missing(snapshot.letterTemplate())), open.dataContext());
         return switch (checker.check(pdf)) {
             case Conformance.NotConformant notConformant -> new SaveResult.NotConformant(notConformant.findings());
-            case Conformance.Conformant conformant -> save(user, snapshot, pdf, now);
+            case Conformance.Conformant conformant -> save(user, snapshot, Pdf.of(pdf), now);
         };
     }
 
-    private SaveResult save(UserId user, Snapshot snapshot, byte[] pdf, Instant now) {
+    private SaveResult save(UserId user, Snapshot snapshot, Pdf pdf, Instant now) {
         // The ID exists before the PDF, so that the store can file the PDF with its letter.
         LetterId id = LetterId.generate();
-        DocumentReference document =
-                documents.put(pdf, id, snapshot.reference(), snapshot.letterTemplate(), now);
-        LetterFromSnapshot creation = Letter.fromSnapshot(id, snapshot, document, Checksum.of(pdf), now);
+        DocumentReference document = store(pdf, id, snapshot, now);
+        LetterFromSnapshot creation = Letter.fromSnapshot(id, snapshot, document, pdf, now);
         // If save throws, the outcome is uncertain; the PDF stays because a letter may refer to it.
         return switch (letters.save(creation)) {
             case SaveOutcome.Saved saved -> afterCreation(user, creation.letter());
@@ -141,6 +143,15 @@ public final class SaveLetterService implements SaveLetter {
                 yield new SaveResult.SnapshotUnknown();
             }
         };
+    }
+
+    /** The stream belongs to the library; it closes it after the store has returned (ADR-026). */
+    private DocumentReference store(Pdf pdf, LetterId id, Snapshot snapshot, Instant now) {
+        try (InputStream content = pdf.content()) {
+            return documents.put(content, pdf.size(), id, snapshot.reference(), snapshot.letterTemplate(), now);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Closing the stream of the PDF failed", e);
+        }
     }
 
     /**

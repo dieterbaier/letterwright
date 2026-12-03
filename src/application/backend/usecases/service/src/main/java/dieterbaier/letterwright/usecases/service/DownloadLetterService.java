@@ -1,8 +1,8 @@
 package dieterbaier.letterwright.usecases.service;
 
 import dieterbaier.letterwright.domain.model.UserId;
-import dieterbaier.letterwright.domain.model.Checksum;
 import dieterbaier.letterwright.domain.model.LetterAction;
+import dieterbaier.letterwright.domain.model.Pdf;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.domain.model.letter.LetterId;
 import dieterbaier.letterwright.usecases.in.DownloadResult;
@@ -15,7 +15,8 @@ import dieterbaier.letterwright.usecases.out.ReadOutcome;
 /**
  * A non-existent, a logically deleted and a forbidden letter all yield the same {@code Unknown} (QS-009). Only then
  * does it read the PDF, so a missing or changed PDF tells nothing to a user who may not download the letter. It
- * delivers the PDF only with the checksum from saving (QS-008).
+ * delivers the PDF only with the size and checksum from saving, and only after reading it completely (QS-008,
+ * ADR-026).
  */
 public final class DownloadLetterService implements DownloadLetter {
 
@@ -41,9 +42,9 @@ public final class DownloadLetterService implements DownloadLetter {
     private DownloadResult deliver(Letter found) {
         return switch (documents.read(found.document())) {
             case ReadOutcome.Missing missing -> new DownloadResult.PdfMissing();
-            case ReadOutcome.Found read -> Checksum.of(read.pdf()).equals(found.pdfChecksum())
-                    ? new DownloadResult.Delivered(found, read.pdf())
-                    : new DownloadResult.PdfChanged();
+            case ReadOutcome.Found read -> Pdf.read(read.pdf(), found.pdfSize(), found.pdfChecksum())
+                    .<DownloadResult>map(pdf -> new DownloadResult.Delivered(found, pdf))
+                    .orElseGet(DownloadResult.PdfChanged::new);
         };
     }
 }

@@ -2,16 +2,18 @@ package dieterbaier.letterwright.usecases.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dieterbaier.letterwright.domain.model.UserId;
 import dieterbaier.letterwright.domain.model.BusinessReference;
-import dieterbaier.letterwright.domain.model.Checksum;
 import dieterbaier.letterwright.domain.model.LetterAction;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.domain.model.letter.LetterId;
 import dieterbaier.letterwright.usecases.in.DownloadResult;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -42,9 +44,10 @@ class DownloadLetterServiceTest {
     void theDownloadDeliversTheUnchangedPdf() {
         var result = (DownloadResult.Delivered) retrieval.load(ERIKA, reminder.id());
 
-        assertThat(Checksum.of(result.pdf())).isEqualTo(reminder.pdfChecksum());
-        assertThat(result.pdf()).isEqualTo(documents.stored.get(reminder.document()));
+        assertThat(result.pdf().checksum()).isEqualTo(reminder.pdfChecksum());
+        assertThat(result.pdf().content()).hasBinaryContent(documents.stored.get(reminder.document()));
         assertThat(result.letter()).isEqualTo(reminder);
+        assertThat(documents.handedOut).singleElement().satisfies(stream -> assertThat(stream.closed).isTrue());
         assertThat(host.letterActionRequested)
                 .containsExactly(new Fakes.Grant(ERIKA, LetterAction.DOWNLOAD, CUSTOMER_4711));
     }
@@ -83,6 +86,18 @@ class DownloadLetterServiceTest {
         var result = retrieval.load(ERIKA, reminder.id());
 
         assertThat(result).isEqualTo(new DownloadResult.PdfChanged());
+        assertThat(documents.handedOut).singleElement().satisfies(stream -> assertThat(stream.closed).isTrue());
+    }
+
+    @Test
+    void theDocumentStoreDeliversMoreBytesThanWereSaved() {
+        byte[] saved = documents.stored.get(reminder.document());
+        documents.stored.put(reminder.document(), Arrays.copyOf(saved, saved.length + 1));
+
+        var result = retrieval.load(ERIKA, reminder.id());
+
+        assertThat(result).isEqualTo(new DownloadResult.PdfChanged());
+        assertThat(documents.handedOut).singleElement().satisfies(stream -> assertThat(stream.closed).isTrue());
     }
 
     @Test
@@ -103,6 +118,15 @@ class DownloadLetterServiceTest {
 
         assertThat(result).isEqualTo(new DownloadResult.Unknown());
         assertThat(documents.read).isZero();
+    }
+
+    @Test
+    void anErrorWhileReadingThePdfIsAnErrorAndClosesTheStream() {
+        documents.streamsFail = true;
+
+        assertThatThrownBy(() -> retrieval.load(ERIKA, reminder.id())).isInstanceOf(UncheckedIOException.class)
+                .hasRootCauseMessage("Connection to the DMS reset");
+        assertThat(documents.handedOut).singleElement().satisfies(stream -> assertThat(stream.closed).isTrue());
     }
 
     @Test

@@ -9,6 +9,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 import dieterbaier.letterwright.domain.model.Checksum;
+import dieterbaier.letterwright.domain.model.Pdf;
+import dieterbaier.letterwright.domain.model.PdfSize;
 import dieterbaier.letterwright.domain.model.TestData;
 import dieterbaier.letterwright.domain.model.snapshot.Snapshot;
 import dieterbaier.letterwright.domain.model.snapshot.SnapshotState;
@@ -21,7 +23,8 @@ class LetterTest {
 
     private final Snapshot snapshot = TestData.snapshot();
     private final DocumentReference document = new DocumentReference("store/1");
-    private final Checksum pdf = Checksum.of("%PDF-1.7".getBytes(StandardCharsets.US_ASCII));
+    private static final byte[] PDF = "%PDF-1.7".getBytes(StandardCharsets.US_ASCII);
+    private final Pdf pdf = Pdf.of(PDF);
     private static final LetterState VISIBLE = new LetterState.Visible();
 
     @Test
@@ -38,7 +41,8 @@ class LetterTest {
         assertThat(letter.letterhead()).isEqualTo(LETTERHEAD_V1);
         assertThat(letter.letterTemplate()).isEqualTo(LETTER_TEMPLATE_V3);
         assertThat(letter.document()).isEqualTo(document);
-        assertThat(letter.pdfChecksum()).isEqualTo(pdf);
+        assertThat(letter.pdfChecksum()).isEqualTo(Checksum.of(PDF));
+        assertThat(letter.pdfSize()).isEqualTo(new PdfSize(PDF.length));
         assertThat(letter.created()).isEqualTo(saved);
         assertThat(letter.isVisible()).as("a new letter is visible").isTrue();
         assertThat(created.consumedSnapshot()).isEqualTo(snapshot);
@@ -70,19 +74,23 @@ class LetterTest {
         rejects(() -> Letter.fromSnapshot(id, snapshot, document, pdf, null), "time");
         rejects(() -> Letter.fromSnapshot(null, snapshot, document, pdf, NOW), "ID of the letter");
         rejects(() -> Letter.fromSnapshot(id, snapshot, null, pdf, NOW), "document reference of the letter");
-        rejects(() -> Letter.fromSnapshot(id, snapshot, document, null, NOW), "checksum of the PDF");
+        rejects(() -> Letter.fromSnapshot(id, snapshot, document, null, NOW), "PDF");
+        rejects(() -> Letter.restore(id, snapshot.id(), CUSTOMER, LETTERHEAD_V1, LETTER_TEMPLATE_V3, document,
+                null, pdf.size(), NOW, VISIBLE), "checksum of the PDF");
+        rejects(() -> Letter.restore(id, snapshot.id(), CUSTOMER, LETTERHEAD_V1, LETTER_TEMPLATE_V3, document,
+                pdf.checksum(), null, NOW, VISIBLE), "size of the PDF");
         rejects(() -> Letter.restore(id, null, CUSTOMER, LETTERHEAD_V1, LETTER_TEMPLATE_V3, document,
-                pdf, NOW, VISIBLE), "snapshot of the letter");
+                pdf.checksum(), pdf.size(), NOW, VISIBLE), "snapshot of the letter");
         rejects(() -> Letter.restore(id, snapshot.id(), null, LETTERHEAD_V1, LETTER_TEMPLATE_V3,
-                document, pdf, NOW, VISIBLE), "business reference of the letter");
-        rejects(() -> Letter.restore(id, snapshot.id(), CUSTOMER, null, LETTER_TEMPLATE_V3, document, pdf,
-                NOW, VISIBLE), "letterhead version");
-        rejects(() -> Letter.restore(id, snapshot.id(), CUSTOMER, LETTERHEAD_V1, null, document, pdf, NOW,
-                VISIBLE), "letter template version");
+                document, pdf.checksum(), pdf.size(), NOW, VISIBLE), "business reference of the letter");
+        rejects(() -> Letter.restore(id, snapshot.id(), CUSTOMER, null, LETTER_TEMPLATE_V3, document,
+                pdf.checksum(), pdf.size(), NOW, VISIBLE), "letterhead version");
+        rejects(() -> Letter.restore(id, snapshot.id(), CUSTOMER, LETTERHEAD_V1, null, document,
+                pdf.checksum(), pdf.size(), NOW, VISIBLE), "letter template version");
         rejects(() -> Letter.restore(id, snapshot.id(), CUSTOMER, LETTERHEAD_V1, LETTER_TEMPLATE_V3,
-                document, pdf, null, VISIBLE), "creation time");
+                document, pdf.checksum(), pdf.size(), null, VISIBLE), "creation time");
         rejects(() -> Letter.restore(id, snapshot.id(), CUSTOMER, LETTERHEAD_V1, LETTER_TEMPLATE_V3,
-                document, pdf, NOW, null), "state of the letter");
+                document, pdf.checksum(), pdf.size(), NOW, null), "state of the letter");
     }
 
     @Test
@@ -90,7 +98,7 @@ class LetterTest {
         LetterId id = LetterId.generate();
         Letter letter = Letter.fromSnapshot(id, snapshot, document, pdf, NOW).letter();
         Letter loaded = Letter.restore(id, snapshot.id(), CUSTOMER, LETTERHEAD_V1, LETTER_TEMPLATE_V3,
-                new DocumentReference("store/2"), pdf, NOW, VISIBLE);
+                new DocumentReference("store/2"), pdf.checksum(), pdf.size(), NOW, VISIBLE);
 
         assertThat(loaded).isEqualTo(letter).hasSameHashCodeAs(letter);
         assertThat(Letter.fromSnapshot(LetterId.generate(), snapshot, document, pdf, NOW).letter())
@@ -110,7 +118,8 @@ class LetterTest {
         assertThat(result.state()).isEqualTo(new LetterState.LogicallyDeleted(deleted));
         assertThat(result).isEqualTo(letter);
         assertThat(result.document()).isEqualTo(document);
-        assertThat(result.pdfChecksum()).isEqualTo(pdf);
+        assertThat(result.pdfChecksum()).isEqualTo(pdf.checksum());
+        assertThat(result.pdfSize()).isEqualTo(pdf.size());
         assertThat(result.created()).isEqualTo(NOW);
         assertThat(letter.isVisible()).as("the original stays unchanged").isTrue();
     }
