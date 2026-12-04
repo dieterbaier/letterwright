@@ -1,0 +1,52 @@
+# Path list of build.yml for .github/scripts/path-filter.sh (ADR-029).
+# A path that matches no rule runs every group.
+# Review rule (AGENTS.md): every change of this list, and every new file below
+# a path listed as irrelevant, is checked in review.
+#
+# Groups and the jobs they start:
+#   backend    the job backend (Gradle build with the gates of ADR-011)
+#   frontend   the job frontend (npm lint, build and test)
+#   resources  the jobs resources and resource-verdict (ADR-027, ADR-029)
+
+# Shared build inputs: run everything (ADR-029, "Shared build files run everything")
++ gradle/*
++ gradlew
++ gradlew.bat
++ gradle.properties
++ settings.gradle.kts
++ src/application/frontend/package.json
++ src/application/frontend/package-lock.json
++ src/application/frontend/.npmrc
++ .github/workflows/build.yml
++ .github/scripts/path-filter.sh
++ .github/scripts/path-filter-test.sh
++ .github/path-filter/build.txt
++ src/quality/*
++ src/application/frontend/packages/resource-measurement/*
+
+# Application code. The measurements cover backend and frontend (QS-015 to QS-018).
++backend,resources src/application/backend/*
++frontend,resources src/application/frontend/*
+
+# Irrelevant, each with its reason
+- src/docs/*                                  # architecture documentation; neither Gradle nor npm reads it
+- features/*                                  # Gherkin specifications; tests bridge to them by name only, the build reads none of them
+- metamodel/*                                 # documentation metamodel; only build.sh reads it
+- templates/*                                 # documentation templates; only build.sh reads them
+- scripts/*                                   # validators and adapter generators of the documentation; only build.sh and architekturdoku.yml run them
+- tools/*                                     # toolkit submodule for the documentation; the application build reads none of it
+- .gitmodules                                 # declares only the toolkit submodule under tools/
+- build.sh                                    # builds the documentation, not the application
+- .github/workflows/architekturdoku.yml       # separate documentation pipeline
+- .github/path-filter/architekturdoku.txt     # path list of architekturdoku.yml; only that workflow reads it
+- .github/copilot-instructions.md             # agent entry point
+- adapters/*                                  # generated agent adapters; checked by architekturdoku.yml
+- skills/*                                    # project-local agent skills; checked by architekturdoku.yml
+- AGENTS.md                                   # agent instructions
+- general-semantic-contracts.md               # agent contract
+- prototyp/*                                  # throwaway prototype with a Gradle and npm build of its own; settings.gradle.kts and the workspace include none of it
+- README.md                                   # not read by the build
+- LICENSE                                     # not read by the build
+- diary/*                                     # project diary
+- progress/*                                  # progress files
+- .gitignore                                  # does not change tracked inputs

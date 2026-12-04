@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Tests .github/scripts/path-filter.sh with the path list of
-# architekturdoku.yml (ADR-029), and .github/scripts/pages-guard.sh (#138). Each case commits a change in a throwaway
-# clone and checks the decision. Exits non-zero when a case fails.
+# Tests .github/scripts/path-filter.sh with the path lists of
+# architekturdoku.yml and build.yml (ADR-029), and
+# .github/scripts/pages-guard.sh (#138). Each case commits a change in a
+# throwaway clone and checks the decision, for build.yml per group. Exits
+# non-zero when a case fails.
 #
 # Usage: path-filter-test.sh
 
@@ -9,7 +11,9 @@ set -u
 
 repo=$(git rev-parse --show-toplevel)
 filter=$repo/.github/scripts/path-filter.sh
-list=$repo/.github/path-filter/architekturdoku.txt
+docs=$repo/.github/path-filter/architekturdoku.txt
+build=$repo/.github/path-filter/build.txt
+list=$docs
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -25,7 +29,8 @@ check() {
   local out rc got
   out=$(env "$@" GITHUB_OUTPUT=/dev/stdout GITHUB_STEP_SUMMARY=/dev/null bash "$filter" "$list" 2>&1)
   rc=$?
-  got=$(printf '%s\n' "$out" | grep -o 'run=[a-z]*' || echo "exit=$rc")
+  got=$(printf '%s\n' "$out" | grep -o '^run[a-z_]*=[a-z]*' | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
+  [ -n "$got" ] || got="exit=$rc"
   if [ "$got" = "$expected" ]; then
     printf 'ok    %s\n' "$name"
   else
@@ -85,6 +90,33 @@ check "push with non-ancestor base, force push" run=true EVENT_NAME=push BEFORE_
 check "manual start" run=true EVENT_NAME=workflow_dispatch HEAD_SHA="$readme"
 check "technical error of the comparison" exit=128 EVENT_NAME=pull_request BASE_SHA=deadbeef HEAD_SHA="$readme"
 check "push without changes" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$start"
+
+# build.yml: one decision per group
+list=$build
+all="run=true run_backend=true run_frontend=true run_resources=true"
+none="run=false run_backend=false run_frontend=false run_resources=false"
+head=$(change src/application/backend/Example.java) || exit 2
+check "build: backend code, pull request" "run=true run_backend=true run_frontend=false run_resources=true" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change src/application/frontend/packages/components/src/Example.ts) || exit 2
+check "build: frontend code, push" "run=true run_backend=false run_frontend=true run_resources=true" EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
+head=$(change src/application/backend/Example.java src/application/frontend/packages/components/src/Example.ts) || exit 2
+check "build: backend and frontend, pull request" "$all" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change src/quality/resources/budgets.json) || exit 2
+check "build: budgets, pull request" "$all" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change src/application/frontend/packages/resource-measurement/src/verdict.mjs) || exit 2
+check "build: measurement code, pull request" "$all" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change gradle/libs.versions.toml) || exit 2
+check "build: version catalog, pull request" "$all" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change src/docs/arc42/example.adoc diary/example.adoc README.md) || exit 2
+check "build: documentation, diary and README, push" "$none" EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
+head=$(change .github/workflows/architekturdoku.yml) || exit 2
+check "build: documentation workflow only, pull request" "$none" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change unknown/example.txt README.md) || exit 2
+check "build: path in no group, pull request" "$all" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+check "build: manual start" "$all" EVENT_NAME=workflow_dispatch HEAD_SHA="$readme"
+check "build: push without base commit" "$all" EVENT_NAME=push BEFORE_SHA=0000000000000000000000000000000000000000 HEAD_SHA="$readme"
+check "build: push with non-ancestor base, force push" "$all" EVENT_NAME=push BEFORE_SHA="$code" HEAD_SHA="$readme"
+check "build: technical error of the comparison" exit=128 EVENT_NAME=pull_request BASE_SHA=deadbeef HEAD_SHA="$readme"
 
 # pages-guard.sh: may an older run still publish? (#138)
 guard=$repo/.github/scripts/pages-guard.sh
