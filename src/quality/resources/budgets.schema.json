@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dieterbaier/letterwright/src/quality/resources/budgets.schema.json",
+  "title": "Expected resource metrics with tolerance and budget (ADR-027, ADR-029)",
+  "type": "object",
+  "required": ["schemaVersion", "metrics"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "metrics": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/metric" }
+    }
+  },
+  "$defs": {
+    "metric": {
+      "type": "object",
+      "required": [
+        "id", "scenario", "operation", "load", "parallelism", "metric", "unit",
+        "kind", "tolerance", "budget", "events", "source"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$" },
+        "scenario": { "type": "string", "pattern": "^QS-[0-9]{3}$" },
+        "operation": { "type": "string", "minLength": 1 },
+        "load": { "type": "string", "minLength": 1 },
+        "parallelism": { "type": "integer", "minimum": 1 },
+        "metric": { "type": "string", "minLength": 1 },
+        "unit": { "type": "string", "minLength": 1 },
+        "kind": { "enum": ["gate", "report"] },
+        "tolerance": {
+          "description": "Allowed relative increase of the median against the baseline, 0.05 for +5 %. null for report metrics.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "budget": {
+          "description": "Absolute upper bound of the median in the unit of the metric. null until the owner sets the budgets (#119) and for report metrics.",
+          "type": ["number", "null"],
+          "minimum": 0
+        },
+        "events": {
+          "description": "Events of build.yml in which the value is expected.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["pull_request", "push", "workflow_dispatch"] }
+        },
+        "source": { "type": "string", "minLength": 1 }
+      },
+      "if": { "properties": { "kind": { "const": "gate" } } },
+      "then": { "properties": { "tolerance": { "type": "number" } } },
+      "else": { "properties": { "tolerance": { "const": null }, "budget": { "const": null } } }
+    }
+  }
+}

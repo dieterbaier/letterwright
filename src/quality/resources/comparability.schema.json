@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dieterbaier/letterwright/src/quality/resources/comparability.schema.json",
+  "title": "Comparability key of the resource measurement (ADR-027)",
+  "description": "A measurement is compared with the baseline only under the same key. Runner image and CPU model are recorded with the result but are not part of the key (R-011).",
+  "type": "object",
+  "required": ["schemaVersion", "key"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "key": { "$ref": "#/$defs/key" }
+  },
+  "$defs": {
+    "key": {
+      "type": "object",
+      "required": ["harness", "resultSchema", "node", "gzipLevel", "referenceLoads"],
+      "additionalProperties": false,
+      "properties": {
+        "harness": { "description": "Name and version of the measurement harness.", "type": "string", "minLength": 1 },
+        "resultSchema": { "description": "Version of result.schema.json.", "type": "integer", "minimum": 1 },
+        "node": { "description": "Node version of the measurement, pinned in build.yml.", "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "gzipLevel": { "description": "Compression level of the bundle size.", "type": "integer", "minimum": 1, "maximum": 9 },
+        "referenceLoads": {
+          "description": "SHA-256 checksums of the reference loads by name. Empty while no measurement uses a reference load.",
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}
