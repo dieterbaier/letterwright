@@ -1,0 +1,89 @@
+= Projekttagebuch 2026-12-04
+
+Thema `nachhaltigkeit`, Epic #110. Rekonstruiert aus `git log 731440a..33df056`
+auf `main`, den PRs #129, #132, #134 bis #137 mit ihren Reviews und Kommentaren
+und den Issues #110, #115 bis #119, #124 bis #128, #130, #131, #133 und #138.
+
+== Was geschah
+
+* **Clock-in:** Arbeitsstand sauber, kein offener PR. Der Owner wollte #110
+  abschließen. Abgeschlossen wurde der Doku-Teil; die Messungen #115, #117,
+  #118 und #119 bleiben offen, weil sie an #6 und #7 hängen.
+* **ADR-029 geändert** (#124, PR #129): Der Pfadfilter gilt jetzt auch auf
+  `main`, und die Architekturdoku wird nur gebaut, wenn sich eine ihrer
+  Eingaben ändert. Ein Push wird ab `github.event.before` als Ganzes
+  verglichen; fehlt der Commit oder ist er kein Vorfahre, läuft alles. Den
+  vorgeschlagenen wöchentlichen Vollauf lehnte der Owner ab; es bleibt der
+  manuelle Start. QS-019 zählt nur noch die messenden Läufe. Die Review-Regel
+  für Pfadlisten steht in `AGENTS.md`.
+* **Qualitätsbaum neu gegliedert** (Story #125 mit #126 bis #128):
+  Kapitel 10 hat jetzt 10.1 Quality Tree und 10.2 Quality Scenarios (PR #132).
+  Jedes Qualitätsziel hat einen Abschnitt mit Anker, Herkunft, Interpretation
+  und verlinkten Szenarien (PR #135); die Ziele nach ISO/IEC 25010 nennen die
+  Abweichung vom Standard. Die bisher namenlosen nachrangigen Ziele heißen
+  QG-007 bis QG-009. Kapitel 1 und README verlinken auf die Ziele (PR #136).
+* **ADRs und Risiken unter ihren Index** (#133, PR #134): wie die Szenarien
+  mit `leveloffset=+1`, damit das Inhaltsverzeichnis bei zwei Ebenen bleibt.
+* **Pfadfilter für die Architekturdoku** (#130, PR #137): ein
+  wiederverwendbares Skript `path-filter.sh`, eine geprüfte Pfadliste mit
+  Begründung je irrelevantem Pfad, 16 Testfälle, die vor jeder Entscheidung
+  laufen, und der aggregierende Check `Docs gate`. Zwei Review-Runden.
+
+== Entscheidungen des Owners
+
+* Kein geplanter Vollauf: Bauen ohne Änderung widerspricht dem
+  Nachhaltigkeitsziel. Das Risiko eines vergessenen Pfads ist klein und fällt
+  im Review oder am ausbleibenden Build auf; im Zweifel manuell starten.
+* Knoten im Qualitätsbaum ohne QG-ID bekommen eine eigene ID. Testbarkeit
+  bleibt Randbedingung; die neuen Ziele sind nachrangig wie QG-005.
+* Das Inhaltsverzeichnis bleibt bei zwei Ebenen; Einzelartefakte wandern unter
+  ihren Index.
+* Die offenen Nachweise von PR #137 (realer Skip-Lauf, manuelle Starts,
+  Warteschlange auf `main`, kein `shellcheck`/`actionlint`) sind als Waiver
+  angenommen. Die Reihenfolge der Warteschlange ist Follow-up #138.
+
+== Gelernt
+
+* **Ein Filter, der nur den eigenen Push vergleicht, braucht eine Warteschlange,
+  die nichts verdrängt.** GitHub ersetzt standardmäßig einen wartenden Lauf
+  derselben Gruppe, auch bei `cancel-in-progress: false`. Ein übersprungener
+  Tagebuch-Push hätte eine Doku-Änderung unveröffentlicht gelassen.
+  `queue: max` reiht ein, garantiert aber nicht die Reihenfolge der Pushes.
+* **`queue: max` und `cancel-in-progress: true` schließen sich aus.** Beide als
+  Ausdruck nach Ereignis gesetzt, akzeptiert GitHub die Kombination.
+* **Test-Fixtures unabhängig von `.gitignore` anlegen.** `git add -A` ließ eine
+  ignorierte Testdatei weg, und der Fall scheiterte mit einem irreführenden
+  Exit-Code.
+* **`leveloffset` statt `toclevels`,** wenn ein Kapitel mit jedem Artefakt
+  wächst.
+* **Die zsh trennt unquotierte Variablen nicht auf.** Shell-Skripte aus den
+  Skills mit `bash` ausführen.
+
+== Offen
+
+* Thema `nachhaltigkeit`: #116 kann vor #6 und #7 kommen; #115, #117, #118 und
+  #119 warten. #138 für die Reihenfolge auf `main`.
+* Der erste reale Skip-Lauf: Dieser Tagebuch-Commit auf `main` sollte die Doku
+  weder bauen noch veröffentlichen.
+* #131: Sprachregel in `general-semantic-contracts.md` und die Messung im
+  README im Präsens.
+* Das Metamodell kennt keinen Typ für Qualitätsziele; die Spalte „Objective“
+  der Szenarien bleibt leer. Das wäre ein Thema für das Toolkit.
+* Aus dem 2026-12-03 weiter offen: veraltete `doc-004-roadmap.adoc`, Prototyp
+  (#3), nächster Schritt im Thema `domaene-und-host` (#100, dann #6).
+
+== Gelesen
+
+* Toolkit-Skills: `clock-in`, `implement-issue-workflow`, `adr`,
+  `slice-issues`, `commit-message`, `convergence-check`, `clock-out`.
+* Projekt: `progress/nachhaltigkeit.adoc`, `diary/2026-12-03.adoc`,
+  `AGENTS.md`, README, Kapitel 1, 2, 4, 9, 10 und 11, ADR-011, ADR-027 bis
+  ADR-029, QS-006, QS-009, QS-011, QS-015 bis QS-019, R-011, R-012,
+  `.github/workflows/architekturdoku.yml`, `build.sh`, `.gitignore`.
+* GitHub: Issues #110, #115 bis #119, #124 bis #128, #130, #131, #133; PRs
+  #129, #132, #134 bis #137 mit allen Reviews, Inline-Kommentaren und Checks;
+  Workflow-Lauf 47325230467 mit dem Log der Filtertests.
+* Web: GitHub-Doku zu Workflow-Concurrency (`queue`, Reihenfolge der
+  Warteschlange), gelesen über einen Agenten.
+* Repository: Branch-Abgleich beim Clock-out (`session-diary` 14 hinter
+  `main`, nichts voraus; sonst keine Branches).

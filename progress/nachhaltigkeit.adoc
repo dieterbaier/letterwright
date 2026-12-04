@@ -6,7 +6,9 @@ andere Qualitätsziel (Epic #110, Qualitätsziel QG-006).
 
 *Status:* aktiv seit 2026-12-03. Das Qualitätsziel, die Szenarien QS-015 bis
 QS-019, ADR-027 bis ADR-029 und die Risiken R-011 und R-012 sind angenommen.
-Gemessen wird noch nichts; die Umsetzung beginnt mit #115 bis #118.
+Der Doku-Teil von #110 ist abgeschlossen, der Pfadfilter der Architekturdoku
+läuft (#130). Gemessen wird noch nichts; die Messungen #115 bis #119 hängen an
+den Epics #6 und #7, nur #116 kann früher kommen.
 
 == The plan
 
@@ -19,7 +21,10 @@ würde auf geteilten Runnern zufällig rot (R-011).
 * [x] ADR-028: Bereinigung und Deduplizierung von Vorlagenversionen (PR #122): #112
 * [x] ADR-027: Messwerkzeuge, SCI, Baseline auf `resource-baseline` (PR #123): #113
 * [x] ADR-029: Ressourcen-Gate, Pfadfilter, Label `accepted-regression` (PR #121): #114
-* [ ] Messung im Backend mit Gate (QS-015) — #115, wartet auf die Rendering-Pipeline #7
+* [x] ADR-029 geändert: Pfadfilter auch auf `main`, Doku nur bei Doku-Eingaben, manueller Vollauf statt wöchentlichem (PR #129): #124
+* [x] Pfadfilter und `docs-gate` für `architekturdoku.yml` (PR #137): #130
+* [ ] Pages nie auf einem älteren Stand von `main` (Reihenfolge der Warteschlange) — #138
+* [ ] Messung im Backend mit Gate (QS-015) — #115, wartet auf die Rendering-Pipeline #7; bringt den Pfadfilter für `build.yml` mit
 * [ ] Messung im Browser und übertragene Bytes (QS-016, QS-017) — #116
 * [ ] Bereinigung und Wachstum von DB und Versionen (QS-018) — #117, wartet auf die Persistenz #6
 * [ ] SCI-Bericht pro Brief-Lebenszyklus (QS-019) — #118, wartet auf #115 und #116
@@ -31,7 +36,11 @@ und Höchststand der Versionsnummern.
 
 == Where we are
 
-Alles ist entschieden und dokumentiert, nichts ist gebaut. Die Präzisierungen
+Alles ist entschieden und dokumentiert. Gebaut ist nur der Pfadfilter der
+Architekturdoku: `.github/scripts/path-filter.sh` mit der Liste
+`.github/path-filter/architekturdoku.txt`; `build.yml` bekommt seine Liste mit
+#115 bis #117. Ob ein Push auf `main` ohne Doku-Eingabe wirklich überspringt,
+zeigt der erste reale Lauf nach einem Tagebuch-Commit. Die Präzisierungen
 aus den letzten Convergence Checks für die Umsetzung stehen als Kommentar am
 Epic #110: Voraussetzungen für `baseline-publish`, erwartete Messwerte nach
 Ereignis und Phase, Definition der Runner-Minuten. ADR-018 behält die
@@ -42,6 +51,7 @@ lückenlose Nummerierung, bis ADR-028 umgesetzt ist (#6, #117).
 * Startwert 10 ms für das Sampling des Heaps — in #115 und #116 bestätigen.
 * Briefe pro Sitzung, Werte für Laptop und Server, Quellen der Koeffizienten — #118.
 * Kriterium für die Wiederholbarkeit — #119.
+* README beschreibt die Messung im Präsens, obwohl sie noch fehlt — #131.
 
 == Checks
 
@@ -49,4 +59,6 @@ lückenlose Nummerierung, bis ADR-028 umgesetzt ist (#6, #117).
 ----
 ./build.sh validate && ./build.sh generate && ./build.sh build
 gh issue view 110
+bash .github/scripts/path-filter-test.sh
+gh run list --workflow architekturdoku.yml --limit 5
 ----
