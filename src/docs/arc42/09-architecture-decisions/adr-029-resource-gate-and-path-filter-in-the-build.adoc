@@ -388,8 +388,8 @@ belongs to the implementation.
 [[adr-029-implementation]]
 ==== Details fixed by the implementation (#139)
 
-Proposed with AI assistance on 2026-12-04 with issue #139, to be confirmed in
-the review of its pull request. They fill in what this decision left to the
+Proposed with AI assistance on 2026-12-04 with issue #139 and accepted by the
+owner on 2026-12-04 in the review of PR #141. They fill in what this decision left to the
 implementation and change nothing of it.
 
 . *Groups of the path filter.* `.github/scripts/path-filter.sh` reads rules
