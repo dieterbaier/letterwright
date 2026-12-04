@@ -25,8 +25,14 @@ on:
 permissions:
   contents: read
 
+# Pull requests: a new commit cancels the running check of the old one.
+# main: every run waits in order (queue: max) instead of replacing a pending
+# one. Each run of main compares only its own push, so a replaced pending run
+# would lose its changes: a diary push could otherwise replace a waiting
+# documentation push, skip, and leave GitHub Pages on the older state.
 concurrency:
   group: architekturdoku-${{ github.ref }}
+  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
