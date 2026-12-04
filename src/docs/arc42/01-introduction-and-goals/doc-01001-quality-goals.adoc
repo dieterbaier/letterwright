@@ -97,8 +97,9 @@ Subordinate goals give way to every ranked goal.
 
 | QG-009
 | Efficiency
-| Preview, PDF and download are fast enough not to disturb the clerk, and a
-  download needs bounded memory (xref:qs-012-erzeugungsdauer[QS-012],
+| Preview, PDF and download are fast enough not to disturb the clerk, and the
+  heap held at the measuring point of a download stays bounded by the PDFs
+  held there (xref:qs-012-erzeugungsdauer[QS-012],
   xref:qs-014-download-time-and-memory[QS-014]). Resource consumption per
   letter belongs to QG-006, which wins a conflict.
 |===
