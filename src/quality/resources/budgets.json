@@ -1,0 +1,20 @@
+{
+  "$schema": "./budgets.schema.json",
+  "schemaVersion": 1,
+  "metrics": [
+    {
+      "id": "qs-017.bundle.components.gzip-bytes",
+      "scenario": "QS-017",
+      "operation": "bundle",
+      "load": "@dieterbaier/letterwright",
+      "parallelism": 1,
+      "metric": "bundleSizeGzip",
+      "unit": "bytes",
+      "kind": "gate",
+      "tolerance": 0.05,
+      "budget": null,
+      "events": ["pull_request", "push", "workflow_dispatch"],
+      "source": "QS-017 and ADR-029: compressed size of the JavaScript and CSS files of the built package, +5 % against the baseline; budget after the first reference run (#119)"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/dieterbaier/letterwright/src/quality/resources/result.schema.json",
+  "title": "Result of a resource measurement, and the baseline on the branch resource-baseline (ADR-027)",
+  "type": "object",
+  "required": ["schemaVersion", "context", "records"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "context": {
+      "type": "object",
+      "required": ["commit", "runId", "date", "runnerImage", "cpuModel", "key"],
+      "additionalProperties": false,
+      "properties": {
+        "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "runId": { "type": "string" },
+        "date": { "type": "string", "description": "ISO 8601 date and time in UTC.", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z$" },
+        "runnerImage": { "type": "string" },
+        "cpuModel": { "type": "string" },
+        "key": { "$ref": "comparability.schema.json#/$defs/key" }
+      }
+    },
+    "rebaselined": {
+      "description": "Only in the baseline: set when the baseline was published under a key that differs from the previous one.",
+      "type": "object",
+      "required": ["previousKey", "reason"],
+      "additionalProperties": false,
+      "properties": {
+        "previousKey": { "$ref": "comparability.schema.json#/$defs/key" },
+        "reason": { "type": "string", "minLength": 1 }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "scenario", "operation", "load", "parallelism", "metric", "unit", "values", "median"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9.-]*$" },
+          "scenario": { "type": "string", "pattern": "^QS-[0-9]{3}$" },
+          "operation": { "type": "string", "minLength": 1 },
+          "load": { "type": "string", "minLength": 1 },
+          "parallelism": { "type": "integer", "minimum": 1 },
+          "metric": { "type": "string", "minLength": 1 },
+          "unit": { "type": "string", "minLength": 1 },
+          "values": {
+            "description": "The 5 measured repetitions.",
+            "type": "array",
+            "minItems": 5,
+            "maxItems": 5,
+            "items": { "type": "number", "minimum": 0 }
+          },
+          "median": { "type": "number", "minimum": 0 }
+        }
+      }
+    }
+  }
+}

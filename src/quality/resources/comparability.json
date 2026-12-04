@@ -1,0 +1,11 @@
+{
+  "$schema": "./comparability.schema.json",
+  "schemaVersion": 1,
+  "key": {
+    "harness": "@letterwright/resource-measurement@0.1.0",
+    "resultSchema": 1,
+    "node": "24.15.0",
+    "gzipLevel": 9,
+    "referenceLoads": {}
+  }
+}
