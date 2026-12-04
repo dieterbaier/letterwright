@@ -39,6 +39,7 @@
 - build.sh                                    # builds the documentation, not the application
 - .github/workflows/architekturdoku.yml       # separate documentation pipeline
 - .github/path-filter/architekturdoku.txt     # path list of architekturdoku.yml; only that workflow reads it
+- .github/scripts/pages-guard.sh              # guard of the documentation pipeline before publishing on GitHub Pages; only architekturdoku.yml runs it
 - .github/copilot-instructions.md             # agent entry point
 - adapters/*                                  # generated agent adapters; checked by architekturdoku.yml
 - skills/*                                    # project-local agent skills; checked by architekturdoku.yml
