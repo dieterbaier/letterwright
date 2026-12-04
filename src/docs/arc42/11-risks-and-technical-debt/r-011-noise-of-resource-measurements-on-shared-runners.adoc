@@ -67,7 +67,7 @@ or to real regressions that pass, and in the end to a gate that nobody trusts.
 |===
 | Field | Value
 | Likelihood | Medium for CPU time and TaskDuration, low for the observed peaks, very low for allocated bytes, transferred bytes and bundle size.
-| Impact | Medium. False failures cost review time and invite routine use of `accepted-regression`; missed regressions weaken QG-006.
+| Impact | Medium. False failures cost review time and invite routine use of `accepted-regression`; missed regressions weaken xref:qg-006-sustainability[QG-006].
 | Priority | Medium.
 | Timeframe | From the first gated run (#115, #116, #119).
 | Confidence | Low. There are no measurements on the runners yet.

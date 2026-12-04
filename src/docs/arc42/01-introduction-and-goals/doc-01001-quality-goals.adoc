@@ -19,34 +19,34 @@ metadata_version: '1.0'
 The goals are ranked. When two goals conflict, the goal with the higher
 priority wins. The ranking was set by the owner on 2026-12-03 (issue #110) and
 accepted by the owner after the review of PR #120 (issue #111), together with
-the split of QG-005.
+the split of xref:qg-005-traceability-to-template-versions[QG-005].
 
 [cols="1,1,2,4", options="header"]
 |===
 | Priority | ID | Goal | Rationale
 
 | 1
-| QG-001
+| xref:qg-001-accessibility-and-standards-conformance[QG-001]
 | Accessibility and standards conformance
 | Preview and saved document are accessible; saved documents are
   PDF/A-conformant (xref:qs-001-pdfa-konformitaet[QS-001], xref:qs-002-barrierefreies-pdf[QS-002],
   xref:qs-003-barrierefreie-vorschau[QS-003]).
 
 | 2
-| QG-002
+| xref:qg-002-fidelity[QG-002]
 | Fidelity
 | Preview and saved document look the same; a business letterhead complies with
   DIN 5008 (xref:qs-004-wiedergabetreue-vorschau-und-pdf[QS-004],
   xref:qs-005-din-5008-masshaltigkeit[QS-005]).
 
 | 3
-| QG-004
+| xref:qg-004-integrability[QG-004]
 | Integrability
 | The library can be integrated into existing applications with little effort
   (xref:qs-007-integration-in-host-anwendung[QS-007]).
 
 | 4
-| QG-006
+| xref:qg-006-sustainability[QG-006]
 | Sustainability (resource consumption)
 | Every letter costs as little memory, CPU time and transferred data as
   possible, in the host's JVM, in the browser and in the build. The consumption
@@ -58,11 +58,11 @@ the split of QG-005.
   xref:qs-019-carbon-estimate-per-letter[QS-019]).
 
 | 5
-| QG-003
+| xref:qg-003-maintainability-by-business-users[QG-003]
 | Maintainability by business users
 | Non-technical people maintain letterheads and letter templates
   (xref:qs-006-briefpapier-pflege-durch-fachanwender[QS-006]).
-  A conflict with QG-006 is questioned critically before QG-006 wins, because
+  A conflict with xref:qg-006-sustainability[QG-006] is questioned critically before QG-006 wins, because
   maintenance by business users is a central business requirement.
 |===
 
@@ -74,37 +74,37 @@ Subordinate goals give way to every ranked goal.
 |===
 | ID | Goal | Rationale
 
-| QG-005
+| xref:qg-005-traceability-to-template-versions[QG-005]
 | Traceability to template versions
 | A saved letter can be assigned to the versions of the letterhead and letter
   template it was created from (xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]).
   Versions that a saved letter refers to are kept; only versions without such
   a reference may be removed
   (xref:qs-018-growth-of-database-and-template-versions[QS-018]).
-  Until 2026-12-03, QG-005 also covered the immutability of saved letters;
+  Until 2026-12-03, xref:qg-005-traceability-to-template-versions[QG-005] also covered the immutability of saved letters;
   that part is now constraint RB-13.
 
-| QG-007
+| xref:qg-007-security[QG-007]
 | Security
 | A letter is downloaded, deleted or listed only if the host releases it;
   nothing about other letters leaks
   (xref:qs-009-zugriffsschutz-beim-download[QS-009]).
 
-| QG-008
+| xref:qg-008-usability-with-missing-data[QG-008]
 | Usability with missing data
 | A missing value is visible in the preview instead of an empty text
   (xref:qs-010-fehlende-platzhalter-sichtbar[QS-010]).
 
-| QG-009
+| xref:qg-009-efficiency[QG-009]
 | Efficiency
 | Preview, PDF and download are fast enough not to disturb the clerk, and the
   heap held at the measuring point of a download stays bounded by the PDFs
   held there (xref:qs-012-erzeugungsdauer[QS-012],
   xref:qs-014-download-time-and-memory[QS-014]). Resource consumption per
-  letter belongs to QG-006, which wins a conflict.
+  letter belongs to xref:qg-006-sustainability[QG-006], which wins a conflict.
 |===
 
-QG-007 to QG-009 were nodes of the quality tree without an ID until
+xref:qg-007-security[QG-007] to xref:qg-009-efficiency[QG-009] were nodes of the quality tree without an ID until
 2026-12-04; the owner gave them IDs and ranked them as subordinate, without an
 order among them (issue #127).
 

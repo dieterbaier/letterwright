@@ -511,7 +511,7 @@ explicit rule in xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029
 
 === Context
 
-QG-006 (xref:quality-goals[quality goals]) asks that every letter costs as
+xref:qg-006-sustainability[QG-006] (xref:quality-goals[quality goals]) asks that every letter costs as
 little memory, CPU time and transferred data as possible, and that the
 consumption is checked in the pipeline. QS-015 to QS-018 define proxies with
 a regression gate against the baseline of `main`; QS-019 reports the SCI

@@ -46,7 +46,7 @@ confirmed by the owner on 2026-12-03 and answers where the report is kept.
 The owner accepted these changes on 2026-12-03.
 
 Drafted with AI assistance from the clarification with the owner on
-2026-12-03 (xref:quality-goals[QG-006], epic #110). The functional unit, the
+2026-12-03 (xref:qg-006-sustainability[QG-006], epic #110). The functional unit, the
 grid and the retention period are the owner's decisions from that
 clarification. The scenario reports values and has no gate. The owner
 reviewed the retention period and the scope of the estimate in PR #120.
@@ -69,7 +69,7 @@ reviewed the retention period and the scope of the estimate in PR #120.
 The proxies of QS-015 to QS-017 can be checked strictly but do not show the
 whole picture. The PDF stays in the host's DMS for years (RB-13,
 xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]); its size is part of the
-footprint but is not gated, because PDF/A and PDF/UA (QG-001) decide most of
+footprint but is not gated, because PDF/A and PDF/UA (xref:qg-001-accessibility-and-standards-conformance[QG-001]) decide most of
 it. The SCI makes the parts comparable in one unit.
 
 === Measurement

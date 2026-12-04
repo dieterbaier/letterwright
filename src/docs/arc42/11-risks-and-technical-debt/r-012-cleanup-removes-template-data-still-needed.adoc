@@ -58,7 +58,7 @@ saves, or versions with a missing image.
 |===
 | Field | Value
 | Likelihood | Low with foreign keys on every reference; higher if a reference is checked only in the query.
-| Impact | High. Removed data cannot be restored by the library; the assignment of a letter to its versions (QG-005) is lost. The PDF of a letter stays byte-identical (QS-008).
+| Impact | High. Removed data cannot be restored by the library; the assignment of a letter to its versions (xref:qg-005-traceability-to-template-versions[QG-005]) is lost. The PDF of a letter stays byte-identical (QS-008).
 | Priority | Medium.
 | Timeframe | From the first cleanup run, 90 days after the first supersession (#117).
 | Confidence | Medium.

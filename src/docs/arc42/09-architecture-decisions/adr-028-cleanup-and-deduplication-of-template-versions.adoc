@@ -269,8 +269,8 @@ a typical change touches one text block. The reference template of
 xref:qs-015-backend-resource-consumption[QS-015] has two raster images of
 about 500 KB each; the HTML content of a template is a few KB (assumption).
 
-The owner ranked sustainability (QG-006) above the subordinate goal
-traceability to template versions (QG-005) on 2026-12-03 (epic #110). The
+The owner ranked sustainability (xref:qg-006-sustainability[QG-006]) above the subordinate goal
+traceability to template versions (xref:qg-005-traceability-to-template-versions[QG-005]) on 2026-12-03 (epic #110). The
 immutability of saved letters is constraint RB-13 (QS-008) and is not traded.
 In the review of PR #120 the owner decided what is always kept and called a
 retention period of 90 days from eligibility plausible. QS-018 named two open
@@ -291,10 +291,10 @@ Today's code (issue #6 has not yet built the JDBC schema):
 
 === Decision Drivers
 
-* QG-006: the database grows with changes, not with the number of versions.
+* xref:qg-006-sustainability[QG-006]: the database grows with changes, not with the number of versions.
 * RB-13 and QS-008: saved letters stay byte-identical and keep their versions.
-* QG-003: template managers can go back to a previous state of their template.
-* QG-004 and QS-007: no further host interface, no configuration required.
+* xref:qg-003-maintainability-by-business-users[QG-003]: template managers can go back to a previous state of their template.
+* xref:qg-004-integrability[QG-004] and QS-007: no further host interface, no configuration required.
 * ADR-006: the same behaviour on all supported databases.
 * Simplicity of the cleanup and of its tests.
 
@@ -380,10 +380,10 @@ s| Sum s| +2 s| +2 s| ?
 [cols="2,1,1,1", options="header"]
 |===
 | Criterion | P1 | P2 | P3
-| Return to the previous version always possible (QG-003) | ? | +1 | ?
-| Storage growth (QG-006) | +1 | 0 | 0
+| Return to the previous version always possible (xref:qg-003-maintainability-by-business-users[QG-003]) | ? | +1 | ?
+| Storage growth (xref:qg-006-sustainability[QG-006]) | +1 | 0 | 0
 | Simplicity of rules and tests | +1 | 0 | -1
-| No required configuration by the host (QG-004) | +1 | +1 | 0
+| No required configuration by the host (xref:qg-004-integrability[QG-004]) | +1 | +1 | 0
 s| Sum s| ? s| +2 s| ?
 |===
 
@@ -392,8 +392,8 @@ s| Sum s| ? s| +2 s| ?
 [cols="2,1,1,1,1", options="header"]
 |===
 | Criterion | D1 | D2 | D3 | D4
-| Unchanged images not stored again (QG-006) | -1 | +1 | +1 | +1
-| Unchanged text blocks not stored again (QG-006) | -1 | -1 | +1 | +1
+| Unchanged images not stored again (xref:qg-006-sustainability[QG-006]) | -1 | +1 | +1 | +1
+| Unchanged text blocks not stored again (xref:qg-006-sustainability[QG-006]) | -1 | -1 | +1 | +1
 | A version can be removed without touching others | +1 | 0 | 0 | -1
 | Effort in the persistence adapter (#6) | +1 | 0 | -1 | -1
 | Independent of the editor's block structure | +1 | +1 | -1 | +1
@@ -410,7 +410,7 @@ s| Sum s| +2 s| +2 s| -1 s| 0
 * *P2:* the only option that answers question 2 without an estimate of how
   long template managers need to notice a problem. The cost is one version per
   template, which D2 keeps small.
-* *D2 over D1:* both sum to +2. The growth criteria belong to QG-006, which
+* *D2 over D1:* both sum to +2. The growth criteria belong to xref:qg-006-sustainability[QG-006], which
   this decision is about; effort is not a ranked goal. Images make up most of
   the bytes of a version, so D2 removes most of the copies. D3 would avoid
   copying text blocks too; QS-018 (a) follows D2 instead, because a text block

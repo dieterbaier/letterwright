@@ -20,12 +20,12 @@ metadata_version: '1.0'
 [cols="2,3,1", options="header"]
 |===
 | Approach | Short description | Goal
-| Embeddable library | Spring Boot starter and npm package instead of a service of its own (xref:adr-001-einbettbare-bibliothek[ADR-001]) | QG-004
-| Ports and Adapters | Framework-free core; the host provides data, permission and deletion rules via SPI (xref:adr-002-hexagonale-architektur-und-ports[ADR-002]) | QG-004
-| One internal template format | Semantic HTML with Paged Media CSS, maintained in a building-block-based editor (xref:adr-003-vorlagenformat-fuer-fachanwender[ADR-003]) | QG-001, QG-002, QG-003
-| One HTML for two outputs | Paged.js for the preview, openhtmltopdf for the PDF (xref:adr-004-rendering-pipeline-fuer-vorschau-und-pdf[ADR-004]) | QG-002
-| Conformance in the build | PDF/A-2b, PDF/UA-1, WCAG 2.1 AA, checked with veraPDF and axe-core (xref:adr-005-pdfa-und-barrierefreiheit[ADR-005]) | QG-001
-| Immutability | Versioned templates, PDF with checksum, saving from the preview snapshot (xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]) | RB-13, QG-005
+| Embeddable library | Spring Boot starter and npm package instead of a service of its own (xref:adr-001-einbettbare-bibliothek[ADR-001]) | xref:qg-004-integrability[QG-004]
+| Ports and Adapters | Framework-free core; the host provides data, permission and deletion rules via SPI (xref:adr-002-hexagonale-architektur-und-ports[ADR-002]) | xref:qg-004-integrability[QG-004]
+| One internal template format | Semantic HTML with Paged Media CSS, maintained in a building-block-based editor (xref:adr-003-vorlagenformat-fuer-fachanwender[ADR-003]) | xref:qg-001-accessibility-and-standards-conformance[QG-001], xref:qg-002-fidelity[QG-002], xref:qg-003-maintainability-by-business-users[QG-003]
+| One HTML for two outputs | Paged.js for the preview, openhtmltopdf for the PDF (xref:adr-004-rendering-pipeline-fuer-vorschau-und-pdf[ADR-004]) | xref:qg-002-fidelity[QG-002]
+| Conformance in the build | PDF/A-2b, PDF/UA-1, WCAG 2.1 AA, checked with veraPDF and axe-core (xref:adr-005-pdfa-und-barrierefreiheit[ADR-005]) | xref:qg-001-accessibility-and-standards-conformance[QG-001]
+| Immutability | Versioned templates, PDF with checksum, saving from the preview snapshot (xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007]) | RB-13, xref:qg-005-traceability-to-template-versions[QG-005]
 |===
 
 Before implementation, a *prototype* clarifies the two critical open points:

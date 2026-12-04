@@ -327,7 +327,8 @@ They stand in the tree because scenarios check them.
 ==== Immutability of Saved Letters (RB-13)
 
 A saved letter stays byte-identical, and every delivered PDF matches the
-checksum computed at save time. Until 2026-12-03 this was part of QG-005. In
+checksum computed at save time. Until 2026-12-03 this was part of
+xref:qg-005-traceability-to-template-versions[QG-005]. In
 terms of ISO/IEC 25010 it is the _integrity_ of security, held as a
 constraint.
 
