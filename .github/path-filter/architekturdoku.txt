@@ -17,6 +17,7 @@
 + .github/workflows/architekturdoku.yml
 + .github/scripts/path-filter.sh
 + .github/scripts/path-filter-test.sh
++ .github/scripts/pages-guard.sh
 + .github/path-filter/architekturdoku.txt
 
 # Inputs: the agent adapters, which the same workflow checks

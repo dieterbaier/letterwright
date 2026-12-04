@@ -31,8 +31,9 @@ permissions:
 # a replaced pending run would lose its changes: a diary push could otherwise
 # replace a waiting documentation push, skip, and leave GitHub Pages on the
 # older state. GitHub starts the runs in the order they entered the queue; it
-# does not guarantee the order of the pushes. If two documentation pushes are
-# processed the other way round, the older one can publish last (#138).
+# does not guarantee the order of the pushes. So `pages-guard` lets a run
+# publish only when no input of the documentation changed between its commit
+# and the current head of main; otherwise the newer run publishes (#138).
 concurrency:
   group: architekturdoku-${{ github.ref }}
   queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
@@ -114,10 +115,37 @@ jobs:
             *) echo "Build result $BUILD does not fit the filter decision run=$RUN." >&2; exit 1 ;;
           esac
 
+  # An older run never overwrites a newer state on GitHub Pages (#138):
+  # .github/scripts/pages-guard.sh asks the path filter whether the
+  # documentation changed between the commit of this run and the head of main.
+  # If it did, the run of that change publishes; if only irrelevant commits
+  # followed, such as a diary push, this run publishes the latest state.
+  pages-guard:
+    name: Newest documentation state?
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.result == 'success'
+    needs: build
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.guard.outputs.publish }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compare with the head of main
+        id: guard
+        run: |
+          git fetch --quiet origin main
+          .github/scripts/pages-guard.sh "$GITHUB_SHA" "$(git rev-parse FETCH_HEAD)"
+
   deploy:
     name: Auf GitHub Pages veröffentlichen
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.result == 'success'
-    needs: [build, docs-gate]
+    if: >-
+      github.ref == 'refs/heads/main' && github.event_name != 'pull_request' &&
+      needs.build.result == 'success' && needs.pages-guard.outputs.publish == 'true'
+    needs: [build, docs-gate, pages-guard]
     runs-on: ubuntu-latest
 
     permissions:
