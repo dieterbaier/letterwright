@@ -34,43 +34,51 @@ check() {
   fi
 }
 
+# Commits a change of the given paths on top of the start commit and prints
+# the new commit. The fixtures are added with --force, so the ignore rules of
+# the repository cannot change what a case tests. A failed preparation ends the
+# whole test with exit 2 instead of turning into a wrong decision.
 change() {
-  git checkout -q "$start"
-  local path
-  for path in "$@"; do
-    mkdir -p "$(dirname "$path")"
-    echo change >> "$path"
-  done
-  git add -A
-  git commit -q -m test
-  git rev-parse HEAD
+  {
+    git checkout -q "$start" &&
+    for path in "$@"; do
+      mkdir -p "$(dirname "$path")" && echo change >> "$path" || return 1
+    done &&
+    git add --force -- "$@" &&
+    git commit -q -m test &&
+    git rev-parse HEAD
+  } || { echo "could not prepare the fixture: $*" >&2; return 1; }
 }
 
-head=$(change README.md)
+head=$(change README.md) || exit 2
 check "README only, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
-head=$(change src/application/backend/Example.java)
+head=$(change src/application/backend/Example.java) || exit 2
 check "application code only, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
-head=$(change diary/example.adoc progress/example.adoc)
+head=$(change diary/example.adoc progress/example.adoc) || exit 2
 check "diary and progress, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
-head=$(change src/docs/arc42/example.adoc README.md)
+head=$(change src/docs/arc42/example.adoc README.md) || exit 2
 check "documentation and README, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
-head=$(change features/example.feature)
+head=$(change features/example.feature) || exit 2
 check "feature file, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
-head=$(change skills/example/SKILL.md)
+head=$(change skills/example/SKILL.md) || exit 2
 check "skill, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
-head=$(change unknown/example.txt README.md)
+head=$(change unknown/example.txt README.md) || exit 2
 check "path in no group, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
-head=$(change .github/workflows/build.yml)
+head=$(change .github/workflows/build.yml) || exit 2
 check "application workflow only, pull request" run=false EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change build/example.adoc) || exit 2
+check "path ignored by .gitignore, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
 
-git checkout -q "$start"
-git mv README.md src/docs/moved-readme.md
-git commit -q -m test
+{
+  git checkout -q "$start" &&
+  git mv README.md src/docs/moved-readme.md &&
+  git commit -q -m test
+} || { echo "could not prepare the rename" >&2; exit 2; }
 head=$(git rev-parse HEAD)
 check "rename into the documentation, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
 
-readme=$(change README.md)
-code=$(change src/application/Example.java)
+readme=$(change README.md) || exit 2
+code=$(change src/application/Example.java) || exit 2
 check "push without base commit" run=true EVENT_NAME=push BEFORE_SHA=0000000000000000000000000000000000000000 HEAD_SHA="$readme"
 check "push with unknown base commit" run=true EVENT_NAME=push BEFORE_SHA=1234567890123456789012345678901234567890 HEAD_SHA="$readme"
 check "push with non-ancestor base, force push" run=true EVENT_NAME=push BEFORE_SHA="$code" HEAD_SHA="$readme"
