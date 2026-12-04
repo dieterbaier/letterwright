@@ -26,10 +26,13 @@ permissions:
   contents: read
 
 # Pull requests: a new commit cancels the running check of the old one.
-# main: every run waits in order (queue: max) instead of replacing a pending
-# one. Each run of main compares only its own push, so a replaced pending run
-# would lose its changes: a diary push could otherwise replace a waiting
-# documentation push, skip, and leave GitHub Pages on the older state.
+# main: a new run joins the queue (queue: max, up to 100 pending runs) instead
+# of replacing a pending one. Each run of main compares only its own push, so
+# a replaced pending run would lose its changes: a diary push could otherwise
+# replace a waiting documentation push, skip, and leave GitHub Pages on the
+# older state. GitHub starts the runs in the order they entered the queue; it
+# does not guarantee the order of the pushes. If two documentation pushes are
+# processed the other way round, the older one can publish last (#138).
 concurrency:
   group: architekturdoku-${{ github.ref }}
   queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
