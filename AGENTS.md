@@ -169,6 +169,13 @@ thin routing wrappers instead of hand-writing them:
   ist eine neue Freigabe nötig. Keine autonome Freigabe, keine pauschale
   Delegation. Agenten simulieren nie eine Freigabe des Owners, auch nicht als
   Kommentar unter dessen Konto ohne seine Anweisung.
+- Die Pfadfilter in `build.yml` und `architekturdoku.yml` (umgesetzt mit
+  #130 und #115 bis #117) schließen bei unbekannten Pfaden nie etwas aus. Ein Gate entfällt nur für Pfade auf der
+  geprüften Liste irrelevanter Pfade (ADR-029). Deshalb prüft jedes Review
+  eines Pull Requests jede Änderung an diesen Pfadlisten und jede neue Datei
+  unterhalb eines als irrelevant gelisteten Pfads darauf, ob sie wirklich
+  irrelevant ist. Im Zweifel den Workflow manuell starten
+  (`workflow_dispatch`), um alles zu bauen.
 - Commit-Nachrichten, Pull Requests, Issue- und Review-Kommentare enthalten
   **keine Links auf KI-Sessions** (z. B. `claude.ai/code/session_...`) und
   keinen `Claude-Session:`-Trailer.
