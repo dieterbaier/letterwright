@@ -327,7 +327,8 @@ issue #124. Not yet accepted.
   list is reviewed, and every entry has a reason.
 . *Review rule.* A review of a pull request checks every change of a path
   list in `build.yml` or `architekturdoku.yml`, and every new file below a
-  path listed as irrelevant, for whether it is really irrelevant.
+  path listed as irrelevant, for whether it is really irrelevant. The rule
+  is a project rule in `AGENTS.md`, so that every agent sees it in a review.
 . *Baseline after a skipped run.* If the filter skips the measurements on
   `main`, `resources`, `resource-verdict` and `baseline-publish` do not run,
   and the baseline stays where it is. That is correct and needs no rule in
