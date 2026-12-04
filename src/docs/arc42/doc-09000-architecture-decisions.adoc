@@ -93,6 +93,7 @@ The index below names the status of each ADR. ADR-003 and ADR-004 depend on
 a prototype.
 
 include::09-architecture-decisions/generated/doc-09001-adr-index.adoc[]
-include::09-architecture-decisions/generated/open-questions.adoc[]
 
-include::generated/doc-09000-architecture-decisions-includes.adoc[]
+include::generated/doc-09000-architecture-decisions-includes.adoc[leveloffset=+1]
+
+include::09-architecture-decisions/generated/open-questions.adoc[]
