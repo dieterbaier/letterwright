@@ -81,7 +81,9 @@ are not yet reviewed by the owner.
 [[qg-001-accessibility-and-standards-conformance]]
 === QG-001: Accessibility and Standards Conformance
 
-*Rank:* 1 of the top goals. *Origin:* based on ISO/IEC 25010.
+*Rank:* 1 of the top goals. *Origin:* based on ISO/IEC 25010 for
+accessibility; archivability is an own project requirement within the same
+goal.
 
 *In ISO/IEC 25010:* the characteristic _interaction capability_ (called
 _usability_ in the 2011 edition) describes how well specified users can
@@ -93,12 +95,15 @@ The 2011 edition called the latter _accessibility_.
 
 *Our interpretation:* letterwright narrows the characteristic to two
 artifacts, the preview in the browser and the saved PDF, and makes it
-checkable against external standards: WCAG 2.1 AA for the preview, PDF/UA-1
-and PDF/A-2b for the PDF. Standards conformance goes beyond the standard's
-characteristic. PDF/A is about archiving, not about users; it belongs to this
-goal because both standards are checked by the same tool and because a saved
-letter is an official document. Other sub-characteristics of interaction
-capability, such as learnability, are not part of this goal.
+checkable against external standards: WCAG 2.1 AA for the preview and
+PDF/UA-1 for the PDF. Archivability goes beyond the standard's
+characteristic: the saved letter must stay reproducible over the long term,
+checked against PDF/A-2b. Both are business requirements on the same
+artifact, the saved letter, which must stay both reproducible and accessible;
+that is why they form one goal
+(https://pdfa.org/resource/conforming-to-both-pdf-a-and-pdf-ua-best-practice-guide/[PDF Association: conforming to both PDF/A and PDF/UA]).
+Other sub-characteristics of interaction capability, such as learnability,
+are not part of this goal.
 
 *Scenarios:*
 
@@ -136,11 +141,17 @@ about the same appearance in two renderings.
 Spring Boot and React application with little effort. The library adapts to
 the host, not the other way round: it uses the host's transaction, security,
 database and document storage through ports and runs in the host's JVM and
-page. Integrability covers the effort of the integration and the stability of
-the interface to the host. The closest characteristic of the standard is
-_compatibility_, with _interoperability_ and _co-existence_; it asks whether
-two products exchange information or share an environment, not how much work
-it takes to make one part of the other.
+page. Integrability covers the effort of embedding the library, including its
+business and technical connection to the host, and the stability of the
+interface to the host.
+
+The standard has no characteristic for this. The nearest are _compatibility_
+with _interoperability_ and _co-existence_, which ask whether two products
+exchange information or share an environment, and _installability_ under
+_flexibility_ (ISO/IEC 25010:2023, 3.8.3), which considers the effort of
+installing a product in a given environment. QG-004 goes further: the library
+becomes part of the host and is connected to its data, permissions and
+transactions.
 
 *Scenarios:*
 
@@ -153,16 +164,26 @@ it takes to make one part of the other.
 
 *Our interpretation:* every letter costs as little memory, CPU time,
 transferred data and storage as possible over its life cycle of preview,
-saving, download and storage, in the host's JVM, in the clerk's browser and in
-the build. The consumption is measured, compared with the baseline of `main`
-and an absolute budget, and checked in the pipeline. An estimate of the carbon
-emissions per letter after ISO/IEC 21031 (SCI) is reported without a gate.
+saving, download and storage, in the host's JVM and in the clerk's browser.
+The consumption is measured, compared with the baseline of `main` and an
+absolute budget, and checked in the pipeline. When CPU time and memory
+conflict, CPU time wins as long as memory stays within its budget.
+
+Two values are reported without a gate, and they are kept apart:
+
+* the carbon emissions per letter life cycle, a model-based estimate
+  following the method of the Software Carbon Intensity specification, from
+  measured proxies and model assumptions. It does not claim conformance with
+  ISO/IEC 21031 (xref:qs-019-carbon-estimate-per-letter[QS-019]);
+* the runner minutes of the build. They describe the cost of the pipeline, not
+  of a letter, and are not part of the estimate per letter.
+
 The closest characteristic of ISO/IEC 25010 is _resource utilization_ under
-_performance efficiency_. QG-006 differs in three ways: it is ranked above
-response time (xref:qg-009-efficiency[QG-009]), it judges the consumption per
-functional unit and its trend instead of a limit under load, and it includes
-the build itself. When CPU time and memory conflict, CPU time wins as long as
-memory stays within its budget.
+_performance efficiency_. QG-006 is an own goal because of the combination
+the standard does not have: a functional unit (one letter life cycle), the
+consumption over that life cycle and its trend against the baseline instead
+of a limit under load, and the build reported next to it. It is ranked above
+response time (xref:qg-009-efficiency[QG-009]).
 
 *Scenarios:*
 
@@ -170,34 +191,38 @@ memory stays within its budget.
 * xref:qs-016-preview-resource-consumption-in-the-browser[QS-016]: pagination in the browser stays within baseline and budget.
 * xref:qs-017-transferred-bytes[QS-017]: transferred bytes and bundle size stay within baseline and budget.
 * xref:qs-018-growth-of-database-and-template-versions[QS-018]: template versions and letters grow the database only by bounded amounts.
-* xref:qs-019-carbon-estimate-per-letter[QS-019]: every measuring run on `main` reports the carbon estimate per letter.
+* xref:qs-019-carbon-estimate-per-letter[QS-019]: every measuring run on `main` reports the carbon estimate per letter and, separately, the runner minutes.
 
 [[qg-003-maintainability-by-business-users]]
 === QG-003: Maintainability by Business Users
 
-*Rank:* 5 of the top goals. *Origin:* based on ISO/IEC 25010.
+*Rank:* 5 of the top goals. *Origin:* based on ISO/IEC 25010 (interaction
+capability: operability and learnability).
 
-*In ISO/IEC 25010:* _maintainability_ describes how effectively and
-efficiently the intended maintainers can modify a product, for example to
-correct it, improve it or adapt it. Its sub-characteristics are modularity,
-reusability, analysability, modifiability and testability. The maintainers it
-has in mind are developers.
+*In ISO/IEC 25010:* _interaction capability_ describes how well specified
+users can interact with a product to complete their tasks. _Operability_ is
+how easy the product is to operate and control, _learnability_ how well
+specified users can learn to use it within a given time.
 
-*Our interpretation:* letterwright turns the maintainer around. The goal is
-not about changing the code of the library, but about business users without
-technical knowledge changing letterheads, letter templates and text blocks
-themselves, without developers and without a deployment. In terms of the
-standard this is closer to _operability_ and _learnability_ of the
-administration than to maintainability of the code. The maintainability of
-the code itself is covered by the constraints and gates of the build
-(xref:quality-constraint-testability[RB-05]), not by this goal. A conflict
-with xref:qg-006-sustainability[QG-006] is questioned critically before QG-006
+*Our interpretation:* the users are business users without technical
+knowledge, and the task is the maintenance of the content: they change
+letterheads, letter templates and text blocks themselves, without developers
+and without a deployment. In the project we call this maintenance, because
+the business users keep the templates current. In terms of the standard it is
+not _maintainability_, although the standard counts business staff and end
+users among the maintainers of a product (ISO/IEC 25010:2023, 3.7, note 1):
+what QS-006 checks is whether business users complete the task on their own
+within a short time, which is operability and learnability of the editor. The
+maintainability of the code is not part of this goal; the build checks only
+one aspect of it, the test coverage
+(xref:quality-constraint-testability[RB-05]). A conflict with
+xref:qg-006-sustainability[QG-006] is questioned critically before QG-006
 wins, because maintenance by business users is a central business
 requirement.
 
 *Scenarios:*
 
-* xref:qs-006-briefpapier-pflege-durch-fachanwender[QS-006]: a business user changes logo, slogan or a text block without developers and without a deployment.
+* xref:qs-006-briefpapier-pflege-durch-fachanwender[QS-006]: in a usability test, 4 of 5 business users change logo, slogan and a paragraph without help in at most 15 minutes, without a deployment.
 
 [[qg-005-traceability-to-template-versions]]
 === QG-005: Traceability to Template Versions
@@ -275,15 +300,18 @@ time behaviour, resource utilization and capacity.
 
 *Our interpretation:* QG-009 covers time behaviour and capacity: the preview
 and the PDF are available fast enough not to disturb the clerk, also with
-parallel requests, and a download needs only memory bounded by the size of the
-PDF. Resource utilization per letter and its trend belong to
-xref:qg-006-sustainability[QG-006], which is ranked higher. When the two
-conflict, QG-006 wins.
+parallel requests, and parallel downloads deliver fast enough. For memory, it
+covers one measured value: the heap still held at the measuring point of the
+download, when all PDFs are checked and none is written yet, is bounded by
+twice the sum of the PDFs held there. The peak heap during reading and
+delivering is only reported for now. Resource utilization per letter and its
+trend belong to xref:qg-006-sustainability[QG-006], which is ranked higher.
+When the two conflict, QG-006 wins.
 
 *Scenarios:*
 
 * xref:qs-012-erzeugungsdauer[QS-012]: preview and PDF of a two-page letter are available within the limits, also with 10 parallel requests.
-* xref:qs-014-download-time-and-memory[QS-014]: parallel downloads deliver the PDF fast enough with bounded additional heap.
+* xref:qs-014-download-time-and-memory[QS-014]: parallel downloads deliver fast enough, and the heap held at the measuring point stays within twice the sum of the PDFs held there.
 
 [[quality-constraints]]
 === Constraints in the Quality Tree
