@@ -512,8 +512,8 @@ explicit rule in xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029
 [[adr-027-implementation]]
 ==== Details fixed by the implementation (#139)
 
-Proposed with AI assistance on 2026-12-04 with issue #139, to be confirmed in
-the review of its pull request. #116 was split: #139 builds the jobs and the
+Proposed with AI assistance on 2026-12-04 with issue #139 and accepted by the
+owner on 2026-12-04 in the review of PR #141. #116 was split: #139 builds the jobs and the
 files and measures the bundle size; #140 measures the preview once #10 and #7
 deliver it.
 
