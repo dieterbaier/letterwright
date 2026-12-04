@@ -28,14 +28,15 @@ Subordinate goals: traceability to template versions
 
 Sustainability means that every letter costs as little memory, CPU time and
 transferred data as possible: in the host's JVM, in the clerk's browser and in
-the build. Like every quality goal, it is checked automatically. The pipeline
-measures allocated bytes, CPU time, heap, browser CPU and transferred bytes
-against the baseline of `main` and fails a pull request that exceeds its
-tolerance or budget (QS-015 to QS-018, ADR-027, ADR-029). Every run on `main`
-that measures reports a model-based carbon estimate per letter life cycle
-(QS-019). Changes of only documentation run no build, and changes of only code
-build no documentation (ADR-029). Template
-versions that nothing refers to any more are cleaned up (ADR-028). Epic: #110.
+the build. Like every quality goal, it is to be checked automatically. Decided
+(QS-015 to QS-019, ADR-027 to ADR-029): the pipeline measures allocated bytes,
+CPU time, heap, browser CPU, transferred bytes and the bundle size against the
+baseline of `main` and fails a pull request that exceeds its tolerance or
+budget; every run on `main` that measures reports a model-based carbon
+estimate per letter life cycle; template versions that nothing refers to any
+more are cleaned up (ADR-028). The measurements are being built; epic #110
+shows what the pipeline already checks. Already in place: changes of only
+code build no documentation (ADR-029).
 
 ## Language
 
