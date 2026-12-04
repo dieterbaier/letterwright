@@ -164,7 +164,7 @@ Binding owner decisions of 2026-12-03 on PR #121:
   human owner's explicit approval for this one pull request. There is no
   autonomous approval and no blanket delegation. The approval names the head
   commit, the affected metrics and a reason that refers to a quality goal
-  ranked above QG-006, that is QG-001, QG-002 or QG-004
+  ranked above xref:qg-006-sustainability[QG-006], that is xref:qg-001-accessibility-and-standards-conformance[QG-001], xref:qg-002-fidelity[QG-002] or xref:qg-004-integrability[QG-004]
   (xref:quality-goals[ranking of the quality goals]). A new commit voids it.
   After the merge, the baseline follows.
 * *Budget overrun on `main`:* the build fails and the previous baseline stays
@@ -243,7 +243,7 @@ individual owner decisions; this ADR proposes them for acceptance.
   label `accepted-regression` is set and a structured pull request comment of
   the owner's account records the approval with the current head commit,
   every metric that violates its tolerance or budget, and the reason with
-  QG-001, QG-002 or QG-004. A structured comment is enough; no additional
+  xref:qg-001-accessibility-and-standards-conformance[QG-001], xref:qg-002-fidelity[QG-002] or xref:qg-004-integrability[QG-004]. A structured comment is enough; no additional
   review format is needed. A comment for another head commit does not count. The `admin`
   permission of the account that sets the label is checked, but it is no
   technical proof of a human approval: agents work with the owner's
@@ -378,13 +378,13 @@ docs. Its implementation in `.github/workflows/build.yml` always builds
 everything, because a filter by changed paths would save little at about one
 minute per job.
 
-Epic #110 makes sustainability a ranked quality goal (QG-006) and adds the
+Epic #110 makes sustainability a ranked quality goal (xref:qg-006-sustainability[QG-006]) and adds the
 scenarios xref:qs-015-backend-resource-consumption[QS-015] to
 xref:qs-019-carbon-estimate-per-letter[QS-019]. Their measurements repeat every
 reference load 5 times, as a single operation and as 10 parallel operations,
 in the JVM and in headless Chromium. They take much longer than one minute and
 cost runner minutes, which QS-019 counts as part of the footprint. Running them
-on a pull request that changes only documentation wastes exactly what QG-006
+on a pull request that changes only documentation wastes exactly what xref:qg-006-sustainability[QG-006]
 asks to save. The owner therefore wants a path filter.
 
 Evidence inspected on 2026-12-03:
@@ -427,7 +427,7 @@ technical check can tell them apart.
 === Decision Drivers
 
 * Gates take effect: a resource regression cannot reach `main` unnoticed
-  (QG-006), and no error turns a gate green.
+  (xref:qg-006-sustainability[QG-006]), and no error turns a gate green.
 * Skipped jobs never block a merge, today and once required checks are
   enabled.
 * Few runner minutes for pull requests that do not change code.
@@ -491,7 +491,7 @@ drift without a commit, such as a new runner image, shows up as well. Builds
 every week, also in weeks without a change, and GitHub disables scheduled
 workflows of a public repository after 60 days without activity. Proposed
 first on 2026-12-04 and rejected by the owner: building without a change
-contradicts QG-006.
+contradicts xref:qg-006-sustainability[QG-006].
 
 ===== M3: Filter on `main` and a manual full run
 

@@ -38,7 +38,7 @@ Reviewed by the owner as a target description in PR #120 on 2026-12-03
 (issue #111).
 
 Drafted with AI assistance from the clarification with the owner on
-2026-12-03 (xref:quality-goals[QG-006], epic #110). The tolerances of the
+2026-12-03 (xref:qg-006-sustainability[QG-006], epic #110). The tolerances of the
 regression gate, the reference load and the order of priorities are the
 owner's decisions from that clarification. The absolute budgets are open: they
 are set after the first reference run on `main` as the measured value plus a

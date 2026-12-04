@@ -10,14 +10,21 @@ documents for download. Background: issue #1.
 ## Quality goals
 
 The ranked quality goals drive every architecture decision; a higher-ranked
-goal wins a conflict
-(`src/docs/arc42/01-introduction-and-goals/doc-01001-quality-goals.adoc`):
+goal wins a conflict ([ranking](https://dieterbaier.github.io/letterwright/#quality-goals)). Each goal links to its
+section in the [quality tree](https://dieterbaier.github.io/letterwright/#quality-tree), which states what it means for
+letterwright and which quality scenarios check it:
 
-1. Accessibility and standards conformance (QG-001)
-2. Fidelity of preview and PDF (QG-002)
-3. Integrability into host applications (QG-004)
-4. **Sustainability: resource consumption (QG-006)**
-5. Maintainability by business users (QG-003)
+1. Accessibility and standards conformance ([QG-001](https://dieterbaier.github.io/letterwright/#qg-001-accessibility-and-standards-conformance))
+2. Fidelity of preview and PDF ([QG-002](https://dieterbaier.github.io/letterwright/#qg-002-fidelity))
+3. Integrability into host applications ([QG-004](https://dieterbaier.github.io/letterwright/#qg-004-integrability))
+4. **Sustainability: resource consumption ([QG-006](https://dieterbaier.github.io/letterwright/#qg-006-sustainability))**
+5. Maintainability by business users ([QG-003](https://dieterbaier.github.io/letterwright/#qg-003-maintainability-by-business-users))
+
+Subordinate goals: traceability to template versions
+([QG-005](https://dieterbaier.github.io/letterwright/#qg-005-traceability-to-template-versions)), security
+([QG-007](https://dieterbaier.github.io/letterwright/#qg-007-security)), usability with missing data
+([QG-008](https://dieterbaier.github.io/letterwright/#qg-008-usability-with-missing-data)) and efficiency
+([QG-009](https://dieterbaier.github.io/letterwright/#qg-009-efficiency)).
 
 Sustainability means that every letter costs as little memory, CPU time and
 transferred data as possible: in the host's JVM, in the clerk's browser and in
