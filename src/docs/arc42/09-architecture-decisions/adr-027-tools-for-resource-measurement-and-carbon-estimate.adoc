@@ -532,7 +532,15 @@ deliver it.
 * *Metric IDs:* every record has a stable ID, for example
   `qs-017.bundle.components.gzip-bytes`. A change of any field of a metric
   in `budgets.json` other than `budget` and `source` is a redefinition and
-  thus a deliberate rebaselining.
+  thus a deliberate rebaselining. In a pull request, the verdict determines
+  these changes against the merge base for every metric, gate or report:
+  redefining, downgrading from `gate` to `report`, dropping a metric and
+  removing it from an event all need the owner's approval; only adding a
+  metric does not.
+* *Missing from the baseline:* the verdict reads `budgets.json` at the
+  commit of the baseline. A gate metric that is missing from the baseline
+  passes without comparison only if it was introduced or redefined after
+  that commit, or in this pull request; otherwise the gate fails.
 * *Comparability key today:* harness name and version, version of the result
   schema, Node version, gzip level and the checksums of the reference loads
   (none yet). The measurement records the context as it actually is; the

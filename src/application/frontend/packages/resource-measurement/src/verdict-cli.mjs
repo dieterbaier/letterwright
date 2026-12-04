@@ -3,7 +3,8 @@
 // the gate fails.
 //
 // Usage: node src/verdict-cli.mjs --event <event> --result <file>
-//          [--baseline <file>] [--base-budgets <file> --base-comparability <file>]
+//          [--baseline <file> --baseline-budgets <file>]
+//          [--base-budgets <file> --base-comparability <file>]
 //          [--approvals <file>] [--out <verdict.json>]
 // A file passed but absent counts as missing: an absent result fails, an
 // absent baseline means bootstrap, absent merge-base files mean that the
@@ -20,6 +21,7 @@ const { values: args } = parseArgs({
     event: { type: 'string' },
     result: { type: 'string' },
     baseline: { type: 'string' },
+    'baseline-budgets': { type: 'string' },
     'base-budgets': { type: 'string' },
     'base-comparability': { type: 'string' },
     approvals: { type: 'string' },
@@ -53,6 +55,7 @@ const verdict = judge({
   base: baseBudgets && baseComparability ? { budgets: baseBudgets, comparability: baseComparability } : null,
   result: optional(args.result),
   baseline: optional(args.baseline),
+  baselineBudgets: optional(args['baseline-budgets']),
   approvals,
 });
 verdict.notes.push(...approvals.notes);
