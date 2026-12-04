@@ -35,8 +35,8 @@
 - gradlew.bat                       # build of the application
 - gradle.properties                 # build of the application
 - settings.gradle.kts               # build of the application
-- .github/workflows/build.yml       # workflow of the application
-- .github/path-filter/build.txt     # path list of the application workflow
+- .github/workflows/build.yml       # separate application pipeline; build.sh and this workflow neither read nor run it
+- .github/path-filter/build.txt     # path list of build.yml, added with #115 to #117; only build.yml reads it
 - README.md                         # not part of the documentation
 - LICENSE                           # not part of the documentation
 - diary/*                           # project diary; not part of the documentation
