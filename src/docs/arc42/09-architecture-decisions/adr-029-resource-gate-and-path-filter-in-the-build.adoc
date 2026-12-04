@@ -2,11 +2,12 @@
 id: ADR-029-resource-gate-and-path-filter-in-the-build
 type: ADR
 title: 'Resource gate and path filter in the build'
-status: accepted
+status: proposed
 owner: 'Architecture'
 created: '2026-12-03'
-reviewed: true
-summary: 'The build gets a resource gate that fails a pull request when a value of QS-015 to QS-018 exceeds its tolerance against the baseline of main or its absolute budget. Only an approval of the owner for the head commit, the affected metrics and a reason lifts it, marked by the label accepted-regression. A path filter in a changes job skips unaffected jobs, and one aggregating gate job fails closed. This revises the rejection of a path filter in ADR-011.'
+updated: '2026-12-04'
+reviewed: false
+summary: 'The build gets a resource gate that fails a pull request when a value of QS-015 to QS-018 exceeds its tolerance against the baseline of main or its absolute budget. Only an approval of the owner for the head commit, the affected metrics and a reason lifts it, marked by the label accepted-regression. A path filter in a changes job skips unaffected jobs in pull requests and on main, a weekly full run replaces running everything on main, and one aggregating gate job fails closed. The architecture documentation is validated, built and published only when one of its inputs changes. This revises the rejection of a path filter in ADR-011.'
 derived_from:
 - type: external
   description: 'Clarification of the quality goal sustainability with the owner on 2026-12-03 (epic #110): tolerances, budgets, label accepted-regression, measurement in pull requests and on main, path filter'
@@ -20,6 +21,9 @@ derived_from:
 - type: external
   description: 'Architecture review and binding owner decisions of 2026-12-03 on PR #121: approval of accepted-regression, budget overrun on main, fail-closed gate, platform, baseline in ADR-027'
   uri: https://github.com/dieterbaier/letterwright/pull/121
+- type: external
+  description: 'Owner decision of 2026-12-04 (issue #124): the path filter applies on main too, and the architecture documentation is built and published only when it changes; ADR-029 is changed directly'
+  uri: https://github.com/dieterbaier/letterwright/issues/124
 tags:
 - decision
 - build
@@ -29,9 +33,9 @@ tags:
 relations:
 - type: refines
   target: ADR-011-qualitaetsgates-im-build
-  status: accepted
-  rationale: 'Adds the resource gate to the gates of ADR-011 and replaces its statement that a filter by changed paths does not pay off. The other gates of ADR-011 stay unchanged.'
-  reviewed: true
+  status: proposed
+  rationale: 'Adds the resource gate to the gates of ADR-011 and replaces its statement that a filter by changed paths does not pay off, for build.yml and for architekturdoku.yml. The other gates of ADR-011 stay unchanged.'
+  reviewed: false
 - type: addresses
   target: QS-015-backend-resource-consumption
   status: accepted
@@ -54,9 +58,9 @@ relations:
   reviewed: true
 - type: addresses
   target: QS-019-carbon-estimate-per-letter
-  status: accepted
-  rationale: 'Every run on main reports the runner minutes of the run, without a gate.'
-  reviewed: true
+  status: proposed
+  rationale: 'Every run on main that measures, and the weekly full run, reports the runner minutes of the run, without a gate.'
+  reviewed: false
 - type: depends_on
   target: ADR-027-tools-for-resource-measurement-and-carbon-estimate
   status: accepted
@@ -64,15 +68,24 @@ relations:
   reviewed: true
 - type: affects
   target: QS-011-testabdeckung-als-build-gate
-  status: accepted
-  rationale: 'With the path filter, the coverage gate runs only when the filter finds a relevant change. The filter fails closed, and main always runs everything.'
-  reviewed: true
+  status: proposed
+  rationale: 'With the path filter, the coverage gate runs only when the filter finds a relevant change, in pull requests and on main. The filter fails closed, and the weekly full run runs everything.'
+  reviewed: false
 metadata_version: '1.0'
 ---
 [[adr-029-resource-gate-and-path-filter-in-the-build]]
 == ADR-029: Resource gate and path filter in the build
 
 === Status
+
+Proposed again on 2026-12-04 (issue #124). The owner decided that the path
+filter applies on `main` too and that the architecture documentation is built
+and published only when it changes. The owner chose to change this ADR
+directly instead of writing a new one, because nothing of it is implemented
+yet. Changed with AI assistance: the decision on 2026-12-04, the filter rules
+for `main` and for `architekturdoku.yml`, the options M1 to M3 and D1 to D3,
+the consequences and the relations to QS-011, QS-019 and ADR-011. Everything
+else is unchanged and was accepted before.
 
 Accepted on 2026-12-03 by the owner after the convergence of PRs #121, #122
 and #123 (issues #112 to #114), together with its outgoing relations.
@@ -120,10 +133,22 @@ From the clarification of epic #110:
   confirmed by the owner (issue #119). Until then only the regression gate
   applies.
 * *When the measurements run:* in a pull request when backend or frontend code
-  changes, on `main` always.
-* *Runner minutes and SCI:* reported on every run on `main`, without a gate
-  (xref:qs-019-carbon-estimate-per-letter[QS-019]).
+  changes. The rule "on `main` always" of this clarification is replaced by
+  the owner decision of 2026-12-04 below.
+* *Runner minutes and SCI:* reported on every run on `main` that measures,
+  without a gate (xref:qs-019-carbon-estimate-per-letter[QS-019]).
 * *Path filter:* the build gets a filter by changed paths.
+
+Owner decision of 2026-12-04 (issue #124):
+
+* *Path filter on `main` too:* a push to `main` runs build, quality gates and
+  measurements only when the filter finds a relevant change, with the same
+  rules as a pull request. A change of only documentation or only the README
+  runs none of them on `main`.
+* *Documentation only when it changes:* `architekturdoku.yml` validates,
+  builds and publishes the architecture documentation only when one of its
+  inputs changes. A change of only code or only the README neither builds nor
+  publishes it.
 
 Binding owner decisions of 2026-12-03 on PR #121:
 
@@ -165,7 +190,9 @@ individual owner decisions; this ADR proposes them for acceptance.
    `gate` succeeded. It is the only job with `contents: write`. It publishes
    the baseline as xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] defines.
 . *The filter fails closed.*
-** On a push to `main`, everything runs.
+** On a push to `main`, the filter applies as in a pull request; see
+   <<adr-029-main-and-docs-filter,Path filter on `main` and for the
+   documentation>> for how it determines the changes there.
 ** Shared build files run everything: the Gradle wrapper, build scripts,
    settings and version catalog, the lockfiles, the workflow files under
    `.github/`, the test data and reference letters, the budgets and the
@@ -258,18 +285,68 @@ individual owner decisions; this ADR proposes them for acceptance.
   shown, an A/B measurement of the merge base on the same runner is an
   explicitly ruled escalation or a diagnostic, never a silent replacement of
   the baseline.
-. *Architecture docs.* `architekturdoku.yml` keeps validating and building the
-  documentation on every pull request, because traceability and rules can
-  break through any change. Only `main` is published. A filter for it is
-  decided separately later.
+. *Architecture docs.* Only `main` is published. Since the owner decision of
+  2026-12-04, `architekturdoku.yml` runs only when one of its inputs changes;
+  see <<adr-029-main-and-docs-filter,Path filter on `main` and for the
+  documentation>>.
 . *Signal, not yet a barrier.* `main` has neither branch protection nor a
   ruleset. Until required checks exist, `gate` is a signal and does not
-  technically prevent a merge. Making `gate` and the documentation check of
+  technically prevent a merge. Making `gate` and `docs-gate` of
   `architekturdoku.yml` required checks is an explicit follow-up, done at the
   latest before the resource gate becomes binding.
 . *Left to the implementation issues.* The concrete list of paths that are
   irrelevant for `build.yml` (issues #115 to #117) and the proof of
   repeatability before the gate becomes binding (issue #119, xref:r-011-noise-of-resource-measurements-on-shared-runners[R-011]).
+
+[[adr-029-main-and-docs-filter]]
+==== Path filter on `main` and for the documentation
+
+Proposed with AI assistance on 2026-12-04 to implement the owner decision of
+issue #124. Not yet accepted.
+
+. *Changes of a push to `main`.* The job `changes` compares the commit before
+  the push (`github.event.before`) with the pushed commit, so a rebase
+  integration of several commits is judged as a whole. If the commit before
+  the push is missing, is the null commit or is no ancestor of the pushed
+  commit, for example after a force push, `changes` reports "run everything".
+  If the comparison itself fails, `changes` fails, as in a pull request.
+. *Weekly full run instead of "on `main` always".* `build.yml` gets a
+  `schedule` trigger once a week and a `workflow_dispatch` trigger. Both run
+  everything on `main`, without the filter: backend, frontend, measurements,
+  verdict and, after a successful `gate`, `baseline-publish`. This run takes
+  over the safety net that running everything on every push to `main` was.
+  A relevant path wrongly listed as irrelevant shows up within a week. Drift
+  that no commit causes, such as a new runner image, shows up as well.
+. *Baseline after a skipped run.* If the filter skips the measurements on
+  `main`, `resources`, `resource-verdict` and `baseline-publish` do not run,
+  and the baseline stays where it is. That is correct and needs no rule in
+  xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]:
+  the measured code did not change, the next pull request compares with the
+  same baseline, and the next measuring run on `main` descends from its
+  commit. `baseline-publish` runs only when `resources` ran in the same run.
+. *Report on `main`.* SCI, PDF size and runner minutes are reported by every
+  run on `main` that measures, and by the weekly full run
+  (xref:qs-019-carbon-estimate-per-letter[QS-019]). A run that only checks the
+  filter reports nothing.
+. *Inputs of the documentation.* `architekturdoku.yml` gets its own `changes`
+  job with the same rules: it fails closed, a path that matches no group runs
+  everything, and a push to `main` is compared as above. Its inputs are:
+** the documentation under `src/docs/` and the feature files under
+   `features/`, which the documentation includes;
+** the build of the documentation: `build.sh`, `metamodel/`, `templates/`,
+   `scripts/`, the toolkit submodule under `tools/` and the workflow file;
+** the agent adapters, which the same workflow checks: `skills/`,
+   `adapters/`, `AGENTS.md` and `.github/copilot-instructions.md`.
++
+Known as irrelevant, each with its reason in the reviewed list: the backend
+and frontend code, their build files and the README. The concrete list
+belongs to the implementation.
+. *Job `docs-gate`.* As in `build.yml`, one aggregating job
+  `docs-gate` with `if: always()` passes only if `changes` succeeded and the
+  build either succeeded or was skipped because the filter said it was not
+  needed. It is the check to require later instead of the build job. On
+  `main`, publishing runs only when the build ran and succeeded;
+  `workflow_dispatch` builds and publishes everything.
 
 The measuring tools and the format of the result and baseline files are
 decided in xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]. This ADR decides only how the build uses them.
@@ -311,6 +388,18 @@ its unexpanded name, for example `Backend (Java ${{ matrix.java }})`, which does
 not match the required name. A single aggregating job avoids both. The
 opposite danger is a filter that is wrong or fails and turns a gate green
 without checking; hence the gate fails closed.
+
+On 2026-12-04 the owner asked why `main` builds and checks the application
+when only the documentation changed, and why the documentation is built and
+published when only code or the README changed (issue #124). Running
+everything on `main` was the safety net against a wrong list of irrelevant
+paths. It costs a full build with measurements for every documentation
+commit on `main`, the runner minutes that QS-019 reports. The documentation
+workflow runs on every change although it reads only its own inputs. The
+evidence of 2026-12-04: `scripts/validate-metamodel.rb` reads the AsciiDoc
+files under `src/docs/`; the documentation includes feature files from
+`features/`; `./build.sh check-adapters` reads the skills and adapters; the
+README is not part of the documentation.
 
 AI agents in this repository act with the owner's GitHub credentials. For
 GitHub, a label or comment written by an agent is written by the owner. No
@@ -363,6 +452,47 @@ job shows green although it tested nothing.
 As P2, but the changes are computed with `git diff --name-status` against the
 merge base in a short shell step. No third-party action. The path lists and
 the script must be maintained in the repository.
+
+==== Safety net on `main` (owner decision of 2026-12-04)
+
+The owner decided that the filter applies on `main` too. The options differ
+in what replaces running everything on every push.
+
+===== M1: Everything on every push to `main` (decision of 2026-12-03)
+
+The previous rule. A wrong path list shows up on the next push to `main`.
+Every documentation commit on `main` pays for a full build with measurements.
+Contradicts the owner decision of 2026-12-04; kept for comparison.
+
+===== M2: Filter on `main` and a weekly full run
+
+Pushes to `main` are filtered like pull requests. A scheduled run once a week
+and a manual start run everything. A wrong path list shows up within a week;
+drift without a commit, such as a new runner image, shows up as well. Costs
+one full run per week.
+
+===== M3: Filter on `main` without a full run
+
+Cheapest. A wrong path list shows up only when a later change happens to
+trigger the skipped job, possibly never.
+
+==== Filter for the documentation (owner decision of 2026-12-04)
+
+===== D1: Always build, as before
+
+Simple and robust, but every code or README change builds and, on `main`,
+publishes the documentation again.
+
+===== D2: Own `changes` job with the inputs of the documentation and `docs-gate`
+
+The same mechanism as P4 in `build.yml`, with the inputs of the documentation.
+Fails closed for unknown paths. A required check stays possible through
+`docs-gate`.
+
+===== D3: Native `paths` on the workflow trigger
+
+Simplest, but has the weaknesses of P1: a skipped workflow blocks a required
+check, and nothing shows that it was skipped.
 
 ==== Restricting the override to the owner
 
@@ -429,6 +559,35 @@ s| Sum s| 0 s| +3 s| 0 s| +4
 s| Sum s| +5 s| +2 s| -3 s| ?
 |===
 
+.Safety net on `main`
+[.pugh-matrix]
+[cols="2,1,1,1", options="header"]
+|===
+| Criterion | M1 | M2 | M3
+| Documentation-only push to `main` runs no build (owner decision) | -1 | +1 | +1
+| Few runner minutes | -1 | 0 | +1
+| A wrong path list shows up soon | +1 | 0 | -1
+| Drift without a commit shows up | 0 | +1 | -1
+| Simple to maintain | +1 | 0 | +1
+s| Sum s| 0 s| +2 s| +1
+|===
+
+.Filter for the documentation
+[.pugh-matrix]
+[cols="2,1,1,1", options="header"]
+|===
+| Criterion | D1 | D2 | D3
+| Code or README change builds no documentation (owner decision) | -1 | +1 | +1
+| Skipped jobs never block a merge | +1 | +1 | -1
+| Fails closed on a wrong or failed filter | +1 | +1 | -1
+| Visible which checks ran | +1 | +1 | -1
+| Simple to maintain | +1 | -1 | +1
+s| Sum s| +3 s| +3 s| -1
+|===
+
+D1 and D2 have the same sum. D2 is chosen because D1 contradicts the owner
+decision of 2026-12-04, and that criterion is not negotiable.
+
 L4 is rated `?` for the author criterion, because it depends on whether the
 environment allows self-review; L4 would still not use the label.
 
@@ -438,8 +597,13 @@ environment allows self-review; L4 would still not use the label.
 
 * A resource regression fails the pull request like every other gate of
   ADR-011, once required checks make the signal binding.
-* Pull requests that change only documentation run no backend, frontend or
-  measurement jobs; this saves runner minutes, the quantity QS-019 reports.
+* Pull requests and pushes to `main` that change only documentation run no
+  backend, frontend or measurement jobs; this saves runner minutes, the
+  quantity QS-019 reports.
+* Changes of only code or only the README neither build nor publish the
+  architecture documentation.
+* The weekly full run shows drift that no commit causes, such as a new runner
+  image.
 * No filter or measurement error can turn the gate green.
 * Branch protection can later require the single check `gate` without being
   blocked by skipped jobs.
@@ -450,8 +614,15 @@ environment allows self-review; L4 would still not use the label.
 
 * A path list that marks a relevant path as irrelevant lets a change pass
   without the gates. Mitigated by the explicit, reviewed list of irrelevant
-  paths, by running everything for unknown paths and by running everything on
-  `main`; a failure then shows up on `main`, after the merge.
+  paths and by running everything for unknown paths. Since running everything
+  on every push to `main` was dropped on 2026-12-04, such a failure shows up
+  only in the weekly full run, up to a week after the merge.
+* The weekly full run costs runner minutes even in weeks without a change.
+* GitHub disables scheduled workflows of a public repository after 60 days
+  without activity; then the weekly full run stops until the next commit.
+* The inputs of the documentation are a second path list to maintain. A
+  missing input leaves the published documentation stale until the next
+  documentation change or a manual start.
 * Regressions within the tolerance add up, because the baseline follows `main`.
   Only the absolute budgets bound that drift; until issue #119 there is no
   bound.
@@ -466,10 +637,11 @@ environment allows self-review; L4 would still not use the label.
   #117, including the reviewed list of irrelevant paths, and update the header
   comment of `build.yml`, which still rejects a path filter.
 * Create the label `accepted-regression` in the repository.
-* Enable branch protection or a ruleset with `gate` and the documentation
-  check of `architekturdoku.yml` as required checks, at the latest before the
-  resource gate becomes binding.
-* Decide later whether `architekturdoku.yml` gets a path filter.
+* Enable branch protection or a ruleset with `gate` and `docs-gate` as
+  required checks, at the latest before the resource gate becomes binding.
+* Implement the `changes` job and `docs-gate` in `architekturdoku.yml`, the
+  weekly full run and the filter on `main` in `build.yml`. Which issue takes
+  this is open; see the open questions.
 
 === Impact
 
@@ -495,7 +667,12 @@ include::generated/adr-029-resource-gate-and-path-filter-in-the-build-traceabili
 
 === Open Questions
 
-* None for the decision. The architecture review answered the former
+* Which issue implements the filter of `architekturdoku.yml` and the weekly
+  full run? The filter of `build.yml` belongs to the measurement issues #115
+  to #117, but `architekturdoku.yml` does not depend on any measurement and
+  could come first. Proposal: a separate task under epic #110.
+* Is once a week the right interval for the full run?
+* Apart from that, none for the decision. The architecture review answered the former
   questions with recommendations, which are part of the decision above: a
   structured pull request comment as the record of an approval, required
   checks for `gate` and the documentation check before the resource gate
@@ -507,3 +684,8 @@ include::generated/adr-029-resource-gate-and-path-filter-in-the-build-traceabili
 The owner accepted the recommendations of the architecture review and the
 proposals of this draft on 2026-12-03. ADR-011 has a note in its status that
 points to this ADR; its accepted text is not rewritten.
+
+The changes of 2026-12-04 (issue #124) need the owner's acceptance: the
+filter on `main` with the weekly full run (M2), the filter of
+`architekturdoku.yml` with `docs-gate` (D2) and the changed relations to
+QS-011, QS-019 and ADR-011.

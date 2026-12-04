@@ -25,7 +25,9 @@ the build. Like every quality goal, it is checked automatically. The pipeline
 measures allocated bytes, CPU time, heap, browser CPU and transferred bytes
 against the baseline of `main` and fails a pull request that exceeds its
 tolerance or budget (QS-015 to QS-018, ADR-027, ADR-029). Every run on `main`
-reports a model-based carbon estimate per letter life cycle (QS-019). Template
+that measures reports a model-based carbon estimate per letter life cycle
+(QS-019). Changes of only documentation run no build, and changes of only code
+build no documentation (ADR-029). Template
 versions that nothing refers to any more are cleaned up (ADR-028). Epic: #110.
 
 ## Language
