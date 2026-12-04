@@ -148,8 +148,10 @@ interface to the host.
 The standard has no characteristic for this. The nearest are _compatibility_
 with _interoperability_ and _co-existence_, which ask whether two products
 exchange information or share an environment, and _installability_ under
-_flexibility_ (ISO/IEC 25010:2023, 3.8.3), which considers the effort of
-installing a product in a given environment. QG-004 goes further: the library
+_flexibility_ (ISO/IEC 25010:2023, 3.8.3), which describes how successfully,
+effectively and efficiently a product can be installed or uninstalled in a
+given environment. Its effort of installation is the part that matters for
+QG-004. QG-004 goes further: the library
 becomes part of the host and is connected to its data, permissions and
 transactions.
 
@@ -208,11 +210,12 @@ specified users can learn to use it within a given time.
 knowledge, and the task is the maintenance of the content: they change
 letterheads, letter templates and text blocks themselves, without developers
 and without a deployment. In the project we call this maintenance, because
-the business users keep the templates current. In terms of the standard it is
-not _maintainability_, although the standard counts business staff and end
-users among the maintainers of a product (ISO/IEC 25010:2023, 3.7, note 1):
-what QS-006 checks is whether business users complete the task on their own
-within a short time, which is operability and learnability of the editor. The
+the business users keep the templates current. The standard counts business
+staff, operations staff and end users among those who modify a product
+(ISO/IEC 25010:2023, 3.7, note 1). The assignment to operability and
+learnability follows from what is measured: QS-006 evaluates whether business
+users can learn and operate the editor well enough to complete the
+template-maintenance task independently within the time limit. The
 maintainability of the code is not part of this goal; the build checks only
 one aspect of it, the test coverage
 (xref:quality-constraint-testability[RB-05]). A conflict with
