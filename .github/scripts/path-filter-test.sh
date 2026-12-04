@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests .github/scripts/path-filter.sh with the path list of
-# architekturdoku.yml (ADR-029). Each case commits a change in a throwaway
+# architekturdoku.yml (ADR-029), and .github/scripts/pages-guard.sh (#138). Each case commits a change in a throwaway
 # clone and checks the decision. Exits non-zero when a case fails.
 #
 # Usage: path-filter-test.sh
@@ -85,6 +85,44 @@ check "push with non-ancestor base, force push" run=true EVENT_NAME=push BEFORE_
 check "manual start" run=true EVENT_NAME=workflow_dispatch HEAD_SHA="$readme"
 check "technical error of the comparison" exit=128 EVENT_NAME=pull_request BASE_SHA=deadbeef HEAD_SHA="$readme"
 check "push without changes" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$start"
+
+# pages-guard.sh: may an older run still publish? (#138)
+guard=$repo/.github/scripts/pages-guard.sh
+check_guard() {
+  local name=$1 expected=$2 commit=$3 head=$4 got
+  got=$(GITHUB_OUTPUT=/dev/stdout GITHUB_STEP_SUMMARY=/dev/null bash "$guard" "$commit" "$head" 2>&1 || echo "exit=$?")
+  if [ "$got" = "$expected" ]; then
+    printf 'ok    %s\n' "$name"
+  else
+    printf 'FAIL  %s: expected %s, got %s\n' "$name" "$expected" "$got"
+    failures=$((failures + 1))
+  fi
+}
+
+# Builds a line of commits on top of the start commit, one per argument; each
+# argument names the path that commit changes. Prints the commits in order.
+line() {
+  git checkout -q "$start" || return 1
+  for path in "$@"; do
+    { mkdir -p "$(dirname "$path")" && echo change >> "$path" &&
+      git add --force -- "$path" && git commit -q -m "test $path" &&
+      git rev-parse HEAD; } || return 1
+  done
+}
+
+out=$(line src/docs/a.adoc) || exit 2; read -r -d '' -a c <<< "$out" || true
+check_guard "guard: own commit is the head" publish=true "${c[0]}" "${c[0]}"
+out=$(line src/docs/a.adoc diary/day.adoc progress/topic.adoc) || exit 2; read -r -d '' -a c <<< "$out" || true
+check_guard "guard: only diary and progress after the run" publish=true "${c[0]}" "${c[2]}"
+out=$(line src/docs/a.adoc src/docs/b.adoc) || exit 2; read -r -d '' -a c <<< "$out" || true
+check_guard "guard: newer documentation change" publish=false "${c[0]}" "${c[1]}"
+out=$(line src/docs/a.adoc src/docs/b.adoc diary/day.adoc) || exit 2; read -r -d '' -a c <<< "$out" || true
+check_guard "guard: newer documentation change, then a diary push" publish=false "${c[0]}" "${c[2]}"
+out=$(line src/docs/a.adoc unknown/file.txt) || exit 2; read -r -d '' -a c <<< "$out" || true
+check_guard "guard: newer path in no group" publish=false "${c[0]}" "${c[1]}"
+out=$(line src/docs/a.adoc) || exit 2; read -r -d '' -a a <<< "$out" || true
+out=$(line README.md) || exit 2; read -r -d '' -a b <<< "$out" || true
+check_guard "guard: run commit no ancestor of main, force push" publish=false "${a[0]}" "${b[0]}"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures case(s) failed" >&2
