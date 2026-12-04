@@ -111,6 +111,8 @@ head=$(change gradle/libs.versions.toml) || exit 2
 check "build: version catalog, pull request" "$all" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
 head=$(change src/docs/arc42/example.adoc diary/example.adoc README.md) || exit 2
 check "build: documentation, diary and README, push" "$none" EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
+head=$(change .github/scripts/pages-guard.sh) || exit 2
+check "build: guard of the documentation pipeline, pull request" "$none" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
 head=$(change .github/workflows/architekturdoku.yml) || exit 2
 check "build: documentation workflow only, pull request" "$none" EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
 head=$(change unknown/example.txt README.md) || exit 2
