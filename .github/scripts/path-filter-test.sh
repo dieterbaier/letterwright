@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Tests .github/scripts/path-filter.sh with the path list of
+# architekturdoku.yml (ADR-029). Each case commits a change in a throwaway
+# clone and checks the decision. Exits non-zero when a case fails.
+#
+# Usage: path-filter-test.sh
+
+set -u
+
+repo=$(git rev-parse --show-toplevel)
+filter=$repo/.github/scripts/path-filter.sh
+list=$repo/.github/path-filter/architekturdoku.txt
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+git clone -q --no-local "$repo" "$work/clone"
+cd "$work/clone" || exit 2
+git config user.email test@example.invalid
+git config user.name test
+start=$(git rev-parse HEAD)
+failures=0
+
+check() {
+  local name=$1 expected=$2; shift 2
+  local out rc got
+  out=$(env "$@" GITHUB_OUTPUT=/dev/stdout GITHUB_STEP_SUMMARY=/dev/null bash "$filter" "$list" 2>&1)
+  rc=$?
+  got=$(printf '%s\n' "$out" | grep -o 'run=[a-z]*' || echo "exit=$rc")
+  if [ "$got" = "$expected" ]; then
+    printf 'ok    %s\n' "$name"
+  else
+    printf 'FAIL  %s: expected %s, got %s\n' "$name" "$expected" "$got"
+    failures=$((failures + 1))
+  fi
+}
+
+change() {
+  git checkout -q "$start"
+  local path
+  for path in "$@"; do
+    mkdir -p "$(dirname "$path")"
+    echo change >> "$path"
+  done
+  git add -A
+  git commit -q -m test
+  git rev-parse HEAD
+}
+
+head=$(change README.md)
+check "README only, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
+head=$(change src/application/backend/Example.java)
+check "application code only, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
+head=$(change diary/example.adoc progress/example.adoc)
+check "diary and progress, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
+head=$(change src/docs/arc42/example.adoc README.md)
+check "documentation and README, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change features/example.feature)
+check "feature file, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change skills/example/SKILL.md)
+check "skill, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change unknown/example.txt README.md)
+check "path in no group, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+head=$(change .github/workflows/build.yml)
+check "application workflow only, pull request" run=false EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+
+git checkout -q "$start"
+git mv README.md src/docs/moved-readme.md
+git commit -q -m test
+head=$(git rev-parse HEAD)
+check "rename into the documentation, pull request" run=true EVENT_NAME=pull_request BASE_SHA="$start" HEAD_SHA="$head"
+
+readme=$(change README.md)
+code=$(change src/application/Example.java)
+check "push without base commit" run=true EVENT_NAME=push BEFORE_SHA=0000000000000000000000000000000000000000 HEAD_SHA="$readme"
+check "push with unknown base commit" run=true EVENT_NAME=push BEFORE_SHA=1234567890123456789012345678901234567890 HEAD_SHA="$readme"
+check "push with non-ancestor base, force push" run=true EVENT_NAME=push BEFORE_SHA="$code" HEAD_SHA="$readme"
+check "manual start" run=true EVENT_NAME=workflow_dispatch HEAD_SHA="$readme"
+check "technical error of the comparison" exit=128 EVENT_NAME=pull_request BASE_SHA=deadbeef HEAD_SHA="$readme"
+check "push without changes" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$start"
+
+if [ "$failures" -gt 0 ]; then
+  echo "$failures case(s) failed" >&2
+  exit 1
+fi
+echo "all cases passed"

@@ -1,9 +1,17 @@
 name: Architekturdoku
 
-# Prüft und baut die Architekturdokumentation bei jedem Pull Request auf main.
-# Veröffentlicht auf GitHub Pages wird ausschließlich der Stand von main.
-# Alle Schritte laufen über build.sh im gepinnten docs-toolbox-Image
-# (Ruby, Node.js, Asciidoctor, PlantUML), wie lokal.
+# Checks and builds the architecture documentation, and publishes the state of
+# main on GitHub Pages. All steps run through build.sh in the pinned
+# docs-toolbox image (Ruby, Node.js, Asciidoctor, PlantUML), as locally.
+#
+# Path filter (ADR-029): the job `changes` decides with
+# .github/scripts/path-filter.sh and .github/path-filter/architekturdoku.txt
+# whether a change touches an input of the documentation. A change of only
+# application code or only the README neither builds nor publishes. The filter
+# fails closed: a path in no group, a push without a usable base commit and a
+# manual start run everything; a technical error fails `changes`.
+# `docs-gate` aggregates the result and is the check to require.
+# A manual start publishes only when it runs on main.
 
 on:
   pull_request:
@@ -22,8 +30,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.filter.outputs.run }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Test the path filter
+        run: .github/scripts/path-filter-test.sh
+
+      - name: Decide by changed paths
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: .github/scripts/path-filter.sh .github/path-filter/architekturdoku.txt
+
   build:
     name: Prüfen und bauen
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -48,10 +82,33 @@ jobs:
         with:
           path: build/architecture
 
+  docs-gate:
+    name: Docs gate
+    needs: [changes, build]
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Aggregate filter and build
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          RUN: ${{ needs.changes.outputs.run }}
+          BUILD: ${{ needs.build.result }}
+        run: |
+          echo "changes=$CHANGES run=$RUN build=$BUILD"
+          if [ "$CHANGES" != success ]; then
+            echo "The path filter did not succeed." >&2; exit 1
+          fi
+          case "$RUN:$BUILD" in
+            true:success) echo "Documentation checked and built." ;;
+            false:skipped) echo "No input of the documentation changed; build skipped." ;;
+            *) echo "Build result $BUILD does not fit the filter decision run=$RUN." >&2; exit 1 ;;
+          esac
+
   deploy:
     name: Auf GitHub Pages veröffentlichen
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.result == 'success'
+    needs: [build, docs-gate]
     runs-on: ubuntu-latest
 
     permissions:
