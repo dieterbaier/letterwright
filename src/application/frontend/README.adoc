@@ -1,12 +1,31 @@
 = Frontend of letterwright
 
-npm workspace with the package of React components (ADR-001, ADR-009).
+npm workspace with the package of React components (ADR-001, ADR-009) and the
+private package of the resource measurement (ADR-027).
 
 == Packages
 
 `packages/components`:: `@dieterbaier/letterwright`, the React components for
 embedding in a host application. React is a peer dependency. The host imports the
 stylesheet separately: `@dieterbaier/letterwright/styles.css`.
+
+`packages/resource-measurement`:: `@letterwright/resource-measurement`, private
+and not shipped. It measures the resources of QS-016 and QS-017 and judges them
+against the baseline of `main` in the resource gate of `build.yml` (ADR-027,
+ADR-029). Today it measures the bundle size. Its tests run with `node:test`,
+without coverage.
++
+[source,sh]
+----
+npm run build                                   # the measurement needs the built packages
+npm run measure -w @letterwright/resource-measurement -- /tmp/result.json
+npm run verdict -w @letterwright/resource-measurement -- --event push --result /tmp/result.json
+----
++
+Budgets, the comparability key and the schemas live in `src/quality/resources/`.
+The measurement compares its context with the key; locally, with another
+Node version than 24.15.0, the verdict therefore reports a different
+measuring context.
 
 == Commands
 
