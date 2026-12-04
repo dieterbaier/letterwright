@@ -366,6 +366,20 @@ belongs to the implementation.
   `workflow_dispatch` builds everything. It publishes only when started on
   `main`; a manual start on any other ref validates and builds but never
   publishes.
+. *Newest state on GitHub Pages.* Proposed with AI assistance on 2026-12-04
+  (issue #138), to be confirmed in the review of its pull request. GitHub
+  starts queued runs in the order they entered the queue, not in the order of
+  the pushes, so an older run can come last. Before publishing, a job
+  `pages-guard` asks the same path filter whether an input of the
+  documentation changed between the commit of the run and the current head
+  of `main`. If it did, the run of that newer change publishes, or already
+  has, and this run does not; a comparison that is not possible, for example
+  after a force push, counts as a change. If only irrelevant commits
+  followed, such as a diary push, this run publishes, because no later run
+  will. Runs on `main` do not overlap, because they queue; the guard therefore
+  sees the head that is current when it publishes. If the newer run fails,
+  GitHub Pages keeps the last published state until the failure is fixed;
+  the red check on `main` shows it.
 
 The measuring tools and the format of the result and baseline files are
 decided in xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]. This ADR decides only how the build uses them.
