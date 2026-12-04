@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "context": {
+    "commit": "c0cabb0f42d19613f19852aca033507f83582ad6",
+    "runId": "47342971331",
+    "date": "2026-12-04T13:22:53.306Z",
+    "runnerImage": "ubuntu26 20261129.15.1",
+    "cpuModel": "AMD EPYC 7763 64-Core Processor",
+    "key": {
+      "harness": "@letterwright/resource-measurement@0.1.0",
+      "resultSchema": 1,
+      "node": "24.15.0",
+      "gzipLevel": 9,
+      "referenceLoads": {}
+    }
+  },
+  "records": [
+    {
+      "id": "qs-017.bundle.components.gzip-bytes",
+      "scenario": "QS-017",
+      "operation": "bundle",
+      "load": "@dieterbaier/letterwright",
+      "parallelism": 1,
+      "metric": "bundleSizeGzip",
+      "unit": "bytes",
+      "values": [
+        73,
+        73,
+        73,
+        73,
+        73
+      ],
+      "median": 73
+    }
+  ]
+}
