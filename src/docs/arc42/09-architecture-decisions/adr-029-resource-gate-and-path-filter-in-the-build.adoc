@@ -2,11 +2,11 @@
 id: ADR-029-resource-gate-and-path-filter-in-the-build
 type: ADR
 title: 'Resource gate and path filter in the build'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
 updated: '2026-12-04'
-reviewed: false
+reviewed: true
 summary: 'The build gets a resource gate that fails a pull request when a value of QS-015 to QS-018 exceeds its tolerance against the baseline of main or its absolute budget. Only an approval of the owner for the head commit, the affected metrics and a reason lifts it, marked by the label accepted-regression. A path filter in a changes job skips unaffected jobs in pull requests and on main, a manual full run replaces running everything on main, and one aggregating gate job fails closed. The architecture documentation is validated, built and published only when one of its inputs changes. This revises the rejection of a path filter in ADR-011.'
 derived_from:
 - type: external
@@ -33,9 +33,9 @@ tags:
 relations:
 - type: refines
   target: ADR-011-qualitaetsgates-im-build
-  status: proposed
+  status: accepted
   rationale: 'Adds the resource gate to the gates of ADR-011 and replaces its statement that a filter by changed paths does not pay off, for build.yml and for architekturdoku.yml. The other gates of ADR-011 stay unchanged.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-015-backend-resource-consumption
   status: accepted
@@ -58,9 +58,9 @@ relations:
   reviewed: true
 - type: addresses
   target: QS-019-carbon-estimate-per-letter
-  status: proposed
+  status: accepted
   rationale: 'Every run on main that measures, including a manual full run, reports the runner minutes of the run, without a gate.'
-  reviewed: false
+  reviewed: true
 - type: depends_on
   target: ADR-027-tools-for-resource-measurement-and-carbon-estimate
   status: accepted
@@ -68,15 +68,18 @@ relations:
   reviewed: true
 - type: affects
   target: QS-011-testabdeckung-als-build-gate
-  status: proposed
+  status: accepted
   rationale: 'With the path filter, the coverage gate runs only when the filter finds a relevant change, in pull requests and on main. The filter fails closed, and a manual full run runs everything.'
-  reviewed: false
+  reviewed: true
 metadata_version: '1.0'
 ---
 [[adr-029-resource-gate-and-path-filter-in-the-build]]
 == ADR-029: Resource gate and path filter in the build
 
 === Status
+
+Accepted again on 2026-12-04 by the owner after the review of PR #129
+(issue #124), together with its outgoing relations.
 
 Proposed again on 2026-12-04 (issue #124). The owner decided that the path
 filter applies on `main` too and that the architecture documentation is built
@@ -306,14 +309,16 @@ individual owner decisions; this ADR proposes them for acceptance.
 ==== Path filter on `main` and for the documentation
 
 Proposed with AI assistance on 2026-12-04 to implement the owner decision of
-issue #124. Not yet accepted.
+issue #124. Accepted by the owner on 2026-12-04 (PR #129).
 
 . *Changes of a push to `main`.* The job `changes` compares the commit before
   the push (`github.event.before`) with the pushed commit, so a rebase
   integration of several commits is judged as a whole. If the commit before
   the push is missing, is the null commit or is no ancestor of the pushed
   commit, for example after a force push, `changes` reports "run everything".
-  If the comparison itself fails, `changes` fails, as in a pull request.
+  If the comparison itself fails with a technical error, `changes` fails and
+  with it the aggregating check, `gate` or `docs-gate`, as in a pull request.
+  A technical error never turns into "run everything" or "run nothing".
 . *Manual full run instead of "on `main` always".* `build.yml` gets a
   `workflow_dispatch` trigger that runs everything on `main`, without the
   filter: backend, frontend, measurements, verdict and, after a successful
@@ -358,7 +363,9 @@ belongs to the implementation.
   build either succeeded or was skipped because the filter said it was not
   needed. It is the check to require later instead of the build job. On
   `main`, publishing runs only when the build ran and succeeded;
-  `workflow_dispatch` builds and publishes everything.
+  `workflow_dispatch` builds everything. It publishes only when started on
+  `main`; a manual start on any other ref validates and builds but never
+  publishes.
 
 The measuring tools and the format of the result and baseline files are
 decided in xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]. This ADR decides only how the build uses them.
@@ -703,7 +710,9 @@ The owner accepted the recommendations of the architecture review and the
 proposals of this draft on 2026-12-03. ADR-011 has a note in its status that
 points to this ADR; its accepted text is not rewritten.
 
-The changes of 2026-12-04 (issue #124) need the owner's acceptance: the
+The owner accepted the changes of 2026-12-04 after the review of PR #129: the
 filter on `main` with a manual full run (M3), the filter of
-`architekturdoku.yml` with `docs-gate` (D2) and the changed relations to
-QS-011, QS-019 and ADR-011.
+`architekturdoku.yml` with `docs-gate` (D2), the review rule and the changed
+relations to QS-011, QS-019 and ADR-011. Clarified in that review: a technical
+error of the comparison fails the aggregating check, and a manual start of
+`architekturdoku.yml` publishes only on `main`.

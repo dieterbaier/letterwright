@@ -2,11 +2,11 @@
 id: QS-019-carbon-estimate-per-letter
 type: QualityScenario
 title: 'Carbon estimate per letter'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
 updated: '2026-12-04'
-reviewed: false
+reviewed: true
 summary: 'Every run on main that measures reports the estimated carbon emissions of the life cycle of one letter, the PDF size and the runner minutes, without a gate.'
 derived_from:
 - type: external
@@ -24,11 +24,14 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed again on 2026-12-04 (issue #124): since the path filter applies on
-`main` too
+Accepted on 2026-12-04 by the owner after the review of PR #129
+(issue #124). Since the path filter applies on `main` too
 (xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]), not every
-run on `main` measures. Stimulus and response measure now name the runs that
-measure. Changed with AI assistance; the rest is unchanged.
+run on `main` measures. The stimulus counts only the runs for which the filter
+expects measurements. The response measure separates a complete report, also
+with a budget overrun, from a visible measurement error. The comparison refers
+to the last published baseline. Changed with AI assistance; the rest is
+unchanged.
 
 Accepted again on 2026-12-03 by the owner after the convergence of PRs #121,
 #122 and #123 (issues #112 to #114).
@@ -54,11 +57,11 @@ reviewed the retention period and the scope of the estimate in PR #120.
 |===
 | Element | Description
 | Source | Owner, green IT consultant
-| Stimulus | A run of the pipeline on `main` that measures completes: a push to `main` whose changes the path filter finds relevant, or a manual full run (xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]).
+| Stimulus | A run of the pipeline on `main` for which measurements are expected completes: a push to `main` for which the job `changes` requires the measurements, or a manual full run (xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]). A run for which the filter skips the measurements is no stimulus.
 | Environment | Build pipeline with the measurements of xref:qs-015-backend-resource-consumption[QS-015], xref:qs-016-preview-resource-consumption-in-the-browser[QS-016] and xref:qs-017-transferred-bytes[QS-017].
 | Artifact | Report of the pipeline.
-| Response | The report shows the SCI per letter life cycle, or the operational SCI while the embodied emissions are not included with confirmed parameters, its parts, the model version, the PDF size of the reference letters and the runner minutes of the run, and the change against the previous measuring run on `main`.
-| Response Measure | The report is present for 100 % of the measuring runs on `main`. No threshold.
+| Response | The report shows the SCI per letter life cycle, or the operational SCI while the embodied emissions are not included with confirmed parameters, its parts, the model version, the PDF size of the reference letters and the runner minutes of the run, and the change against the last published baseline on the branch `resource-baseline` (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]). Without a published baseline, the report states visibly that there is no comparison.
+| Response Measure | For 100 % of the runs of the stimulus, the run ends in exactly one of two visible outcomes. Either the measurement is complete and the report is present; this includes a run with a budget overrun, which reports and fails, and whose result does not become the baseline. Or the measurement fails and the run shows a measurement error as ADR-027 defines it; then there is no report, and the run fails. A run that measures nothing without such an error does not occur. No threshold.
 |===
 
 === Rationale
