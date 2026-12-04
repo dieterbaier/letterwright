@@ -5,7 +5,7 @@ title: 'Transferred bytes of the preview and size of the frontend bundle'
 status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
-updated: '2026-12-03'
+updated: '2026-12-04'
 reviewed: true
 summary: 'A repeated preview in the same session transfers only the changed content, and the bytes and the bundle size stay within the baseline and the absolute budget.'
 derived_from:
@@ -78,7 +78,10 @@ between letters; they need to be transferred only once.
   preview follows in the same browser context. The carbon estimate of
   xref:qs-019-carbon-estimate-per-letter[QS-019] uses the warm preview plus a
   share of the cold start.
-* *Bundle size:* the built packages, compressed with gzip.
+* *Bundle size:* the built packages, compressed with gzip: the JavaScript
+  and CSS files that a browser loads, each at gzip level 9, summed up
+  (xref:adr-027-implementation[ADR-027, details of #139]). Measured since #139;
+  the transferred bytes follow with #140.
 
 * *Baseline:* the values of the last complete and successful run on `main`,
   kept on the branch `resource-baseline` (xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]). A run on `main` that

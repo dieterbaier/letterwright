@@ -5,7 +5,7 @@ title: 'Tools for resource measurement and the carbon estimate'
 status: accepted
 owner: 'Architecture'
 created: '2026-12-03'
-updated: '2026-12-03'
+updated: '2026-12-04'
 reviewed: true
 summary: 'Proposed: the backend measures CPU time and allocated bytes of the operation threads with ThreadMXBean and an observed peak heap by sampling in a dedicated JUnit task on Java 21; the browser measures with Playwright, headless Chromium and CDP; a model-based SCI estimate per letter life cycle uses Cloud Carbon Footprint coefficients, the UBA value for the German grid and Boavizta component data under owner-confirmed model assumptions; budgets and model parameters are JSON files on main, each expected metric is a gate or a report metric, and the baseline lives on the branch resource-baseline, renewed only by a separate publisher job after the aggregating gate of a run on main has succeeded.'
 derived_from:
@@ -508,6 +508,44 @@ code repeats within the tolerances. If variance is proven for a metric, a
 controlled A/B measurement of merge base and head in the same job on the same
 runner is a diagnostic, and becomes part of the comparison only through an
 explicit rule in xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029], never as a silent replacement of the baseline.
+
+[[adr-027-implementation]]
+==== Details fixed by the implementation (#139)
+
+Proposed with AI assistance on 2026-12-04 with issue #139, to be confirmed in
+the review of its pull request. #116 was split: #139 builds the jobs and the
+files and measures the bundle size; #140 measures the preview once #10 and #7
+deliver it.
+
+* *Package:* `packages/resource-measurement`, private, named
+  `@letterwright/resource-measurement`. Its own tests run with `node:test`;
+  it has no Vitest tests and no coverage. Playwright enters with #140, the
+  first measurement that needs a browser.
+* *Bundle size:* the files of `packages/components/dist` that a browser
+  loads (`.js`, `.mjs`, `.css`), each compressed with gzip at level 9 and
+  summed up. Type declarations and source maps do not count. A build output
+  without such a file is a measurement error, never 0 bytes.
+* *Files under `src/quality/resources/`:* `budgets.json`,
+  `comparability.json` with the key, and a JSON schema for each, plus
+  `result.schema.json`, which the result and the baseline share; only the
+  baseline carries `rebaselined`.
+* *Metric IDs:* every record has a stable ID, for example
+  `qs-017.bundle.components.gzip-bytes`. A change of any field of a metric
+  in `budgets.json` other than `budget` and `source` is a redefinition and
+  thus a deliberate rebaselining.
+* *Comparability key today:* harness name and version, version of the result
+  schema, Node version, gzip level and the checksums of the reference loads
+  (none yet). The measurement records the context as it actually is; the
+  verdict compares it with the reviewed key. Java version and JVM options
+  enter with #115, Playwright and Chromium with #140.
+* *Prerequisite of `baseline-publish`:* only the `gate` of the same run of
+  `build.yml`. The documentation check is not one: the documentation
+  affects no measured value, and it runs in a separate workflow.
+* *Reason of a rebaselining on `main`:* `publish-baseline.sh` marks the
+  baseline as rebaselined when its key differs from the previous one and
+  keeps the previous key. The reason of the change stays in the approval
+  comment of the pull request.
+* *Not yet:* `sci.json` on `resource-baseline` comes with #118.
 
 === Context
 

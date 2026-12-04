@@ -385,6 +385,46 @@ belongs to the implementation.
   GitHub Pages keeps the last published state until the failure is fixed;
   the red check on `main` shows it.
 
+[[adr-029-implementation]]
+==== Details fixed by the implementation (#139)
+
+Proposed with AI assistance on 2026-12-04 with issue #139, to be confirmed in
+the review of its pull request. They fill in what this decision left to the
+implementation and change nothing of it.
+
+. *Groups of the path filter.* `.github/scripts/path-filter.sh` reads rules
+  with groups: `+backend,resources <pattern>` starts only the named groups, a
+  rule without groups starts all of them. `build.yml` has the groups
+  `backend`, `frontend` and `resources`; the last one starts `resources` and
+  `resource-verdict`. Backend and frontend code each start their own group
+  and `resources`. Every fail-closed case still runs every group. The list
+  is `.github/path-filter/build.txt`, with a reason for each irrelevant
+  path.
+. *Form of an approval.* A pull request comment of the account of the
+  repository owner, with one line per field:
++
+----
+resource-approval: accepted-regression
+head: <full SHA of the head commit>
+metrics: <metric id>, <metric id>
+reason: <reason naming QG-001, QG-002 or QG-004>
+----
++
+A deliberate rebaselining uses `resource-approval: rebaselining`; it needs
+no label and no quality goal in the reason. The latest valid comment of each
+kind counts. It must name every metric that violates its tolerance or budget
+or that is rebaselined. The permission checked for the label is that of the
+account that set it last.
+. *After an approval,* only the failed job `resource-verdict` and then
+  `gate` are re-run; `resource-verdict` reads labels and comments at run
+  time.
+. *Expected values by event.* Each metric in `budgets.json` names the events
+  in which it is expected, so that values measured only on `main`, such as
+  the SCI of #118, do not fail a pull request.
+. *Queue on `main`.* As in `architekturdoku.yml`, runs of `build.yml` on
+  `main` queue instead of replacing a pending run, because each run compares
+  only its own push.
+
 The measuring tools and the format of the result and baseline files are
 decided in xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027]. This ADR decides only how the build uses them.
 
@@ -679,15 +719,14 @@ environment allows self-review; L4 would still not use the label.
 
 ==== Neutral or Follow-Up
 
-* Implement the jobs in `build.yml` with the measurement issues #115, #116 and
-  #117, including the reviewed list of irrelevant paths, and update the header
-  comment of `build.yml`, which still rejects a path filter.
-* Create the label `accepted-regression` in the repository.
+* The jobs of `build.yml`, the reviewed list of irrelevant paths, the
+  header comment and the label `accepted-regression` came with #139 (split
+  from #116); #115, #117 and #140 add their measurements to the same jobs.
 * Enable branch protection or a ruleset with `gate` and `docs-gate` as
   required checks, at the latest before the resource gate becomes binding.
 * Implement the `changes` job, `docs-gate` and the manual full run in
   `architekturdoku.yml` (issue #130). The filter on `main` and the manual
-  full run of `build.yml` belong to the measurement issues #115 to #117.
+  full run of `build.yml` came with #139.
 
 === Impact
 
