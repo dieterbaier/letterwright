@@ -87,3 +87,94 @@ und den Issues #110, #115 bis #119, #124 bis #128, #130, #131, #133 und #138.
   Warteschlange), gelesen über einen Agenten.
 * Repository: Branch-Abgleich beim Clock-out (`session-diary` 14 hinter
   `main`, nichts voraus; sonst keine Branches).
+
+== Nachtrag: zweite Sitzung
+
+Rekonstruiert aus `git log abe15bd..c0cabb0` auf `main`, den PRs #141, #142
+und #143 mit Reviews, Inline-Kommentaren und Checks, den Issues #116, #131,
+#138, #139 und #140 sowie den Läufen 47342971331 (`build.yml`) und
+47342971210 (`architekturdoku.yml`) auf `main`.
+
+=== Was geschah
+
+* **Clock-in:** sauber auf `main`, keine offenen PRs. Fokus laut Owner: #116,
+  #131, #138, danach #100 und #6.
+* **#116 nicht sofort umsetzbar:** ADR-027 misst die Vorschau-Komponente im
+  iframe, ausgeliefert über `adapter-web`. Beides kommt erst mit #10 und #7.
+  Fortschrittsdatei und Epic-Kommentar hatten „#116 sofort“ gesagt. Auf
+  Entscheidung des Owners geteilt in #139 (sofort) und #140 (blockiert).
+* **Ressourcen-Gate** (#139, PR #141):
+** Der Pfadfilter kennt Gruppen.
+** `build.yml` hat neu die Jobs `resources`, `resource-verdict`, `gate` und
+   `baseline-publish`.
+** Neu ist das private Paket `@letterwright/resource-measurement` mit
+   Messung, Verdict und Publisher.
+** `src/quality/resources/` enthält Budgets, Vergleichsschlüssel und Schemas.
+** Das Label `accepted-regression` ist angelegt.
+** Review-Runde 1 brachte zwei P1-Befunde: Eine Gate-Metrik ließ sich ohne
+   Freigabe auf `report` herabstufen, und ein fehlender Baseline-Record ließ
+   den PR passieren. Beide sind behoben.
+** Der erste Lauf auf `main` hat `resource-baseline` angelegt.
+* **Contract und README** (#131, PR #142): Der Contract verweist für die
+  Sprache auf `AGENTS.md`. Das README trennt Beschlossenes von dem, was läuft.
+* **Pages-Guard** (#138, PR #143): Vor `deploy-pages` fragt ein Schritt den
+  Pfadfilter, ob die Doku nach dem eigenen Commit noch geändert wurde. Der
+  P1 aus dem Review: Ein eigener Job hätte bei einem Wiederanlauf eine alte
+  Entscheidung wiederverwendet.
+* Merge-Reihenfolge laut Owner: zuerst #143, dann #141. Den Rebase hat das
+  Zusammenführen der Filtertests und der Pfadlisten gekostet.
+
+=== Entscheidungen des Owners
+
+* #116 wird geteilt; die Infrastruktur kommt vor der Vorschau.
+* Die Bundle-Größe bleibt Gate-Metrik, auch beim 73-Byte-Stub. Die erste echte
+  Komponente wird eine bewusste Freigabe.
+* Die Abschnitte zur Umsetzung in ADR-027 und ADR-029 und der Pages-Guard in
+  ADR-029 sind angenommen.
+
+=== Gelernt
+
+* **Eine Fortschrittsdatei kann eine Voraussetzung verschweigen, die im ADR
+  steht.** „#116 sofort“ stand im Plan, ADR-027 sagte unter „Context“ das
+  Gegenteil. Vor dem Start eines Issues die Voraussetzungen im ADR lesen, nicht
+  nur die Reihenfolge im Plan.
+* **Eine Entscheidung in einem eigenen Job veraltet beim Wiederanlauf.**
+  GitHub führt bei „Re-run failed jobs“ nur die fehlgeschlagenen Jobs erneut
+  aus und behält die Outputs der erfolgreichen. Eine Prüfung, die zum Zeitpunkt
+  der Wirkung stimmen muss, gehört als Schritt in denselben Job.
+* **Ein Gate muss jede Änderung der Definitionen sehen, nicht nur die der
+  Gate-Metriken.** Herabstufen, Entfernen und das Herausnehmen aus einem
+  Ereignis sind genauso ein Rebaselining.
+* **Ob ein fehlender Baseline-Wert erlaubt ist, entscheiden die Definitionen
+  zum Commit der Baseline.** Die Merge-Base allein reicht dafür nicht.
+* **Die macOS-Bash 3.2 kennt kein `mapfile`.** Ein lokaler `pre-push`-Hook
+  sperrt auch Pushes in Wegwerf-Repositorys unter `/private/`. Tests setzen
+  dafür `core.hooksPath=/dev/null`.
+
+=== Offen
+
+* Thema `nachhaltigkeit` ruht: #140 wartet auf #10 und #7, #115 auf #7, #117
+  auf #6, danach folgen #118 und #119.
+* Der erste echte Vergleich gegen die Baseline steht noch aus. Ihn liefert der
+  nächste PR mit Anwendungscode.
+* actionlint ist weder lokal noch in CI eingerichtet.
+* Weiter im Thema `domaene-und-host`: #100, dann #6.
+
+=== Gelesen
+
+* Toolkit-Skills: `clock-in`, `implement-issue-workflow`, `slice-issues`,
+  `convergence-check`, `clock-out`. Privat: `daily-clock-in`.
+* Projekt: `progress/nachhaltigkeit.adoc`, `diary/2026-12-04.adoc`,
+  QS-016, QS-017, ADR-027, ADR-029, `.github/workflows/build.yml` und
+  `architekturdoku.yml`, `.github/scripts/path-filter.sh` und der Test,
+  `.github/path-filter/architekturdoku.txt`, `settings.gradle.kts`,
+  `src/application/frontend` (Pakete, Vite- und ESLint-Konfiguration),
+  `general-semantic-contracts.md`, README.
+* GitHub: Issues #10, #110 (Kommentare), #116, #131, #138; PRs #137, #141,
+  #142, #143 mit Reviews und Inline-Kommentaren; die Läufe 47326543442 (erster
+  Skip-Lauf der Doku), 47329613986, 47342971331, 47342971210.
+* Repository: Branch-Abgleich beim Clock-in (`SWEEP: CLEAR`) und beim
+  Clock-out: `session-diary` 13 hinter `main`, `resource-baseline` mit einem
+  eigenen Commit.
+* Nicht gelesen: die Release-Seiten der GitHub Actions nur über `gh api`. Die
+  Installation von actionlint wurde abgelehnt.
