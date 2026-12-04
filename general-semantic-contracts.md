@@ -12,4 +12,5 @@ Maßgebliche Quelle, gefunden über die Lookup-Reihenfolge in `AGENTS.md`:
 
 Projektspezifische Ergänzungen:
 
-- Architekturinhalte werden auf Deutsch verfasst (siehe `AGENTS.md`).
+- Sprache: Die Regel steht in `AGENTS.md` (ADR-024) und wird hier nicht
+  wiederholt.
