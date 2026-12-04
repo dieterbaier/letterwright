@@ -83,7 +83,29 @@ Subordinate goals give way to every ranked goal.
   (xref:qs-018-growth-of-database-and-template-versions[QS-018]).
   Until 2026-12-03, QG-005 also covered the immutability of saved letters;
   that part is now constraint RB-13.
+
+| QG-007
+| Security
+| A letter is downloaded, deleted or listed only if the host releases it;
+  nothing about other letters leaks
+  (xref:qs-009-zugriffsschutz-beim-download[QS-009]).
+
+| QG-008
+| Usability with missing data
+| A missing value is visible in the preview instead of an empty text
+  (xref:qs-010-fehlende-platzhalter-sichtbar[QS-010]).
+
+| QG-009
+| Efficiency
+| Preview, PDF and download are fast enough not to disturb the clerk, and a
+  download needs bounded memory (xref:qs-012-erzeugungsdauer[QS-012],
+  xref:qs-014-download-time-and-memory[QS-014]). Resource consumption per
+  letter belongs to QG-006, which wins a conflict.
 |===
+
+QG-007 to QG-009 were nodes of the quality tree without an ID until
+2026-12-04; the owner gave them IDs and ranked them as subordinate, without an
+order among them (issue #127).
 
 The immutability of saved letters (RB-13,
 xref:qs-008-unveraenderliche-schreiben[QS-008]) and testability with 80 %

@@ -17,31 +17,299 @@ metadata_version: '1.0'
 [[quality-requirements]]
 = Quality Requirements
 
+[[quality-tree]]
 == Quality Tree
 
-* Accessibility and standards conformance
-** PDF/A (QS-001)
-** Accessible PDF (QS-002)
-** Accessible preview (QS-003)
-* Fidelity
-** Preview equals PDF (QS-004)
-** DIN 5008 (QS-005)
-** Style fidelity to the central DOCX specification (QS-013)
-* Maintainability by business users (QS-006)
-* Integrability (QS-007)
-* Sustainability (resource consumption)
-** Backend: CPU time, allocation and heap (QS-015)
-** Preview in the browser (QS-016)
-** Transferred bytes and bundle size (QS-017)
-** Growth of database and template versions (QS-018)
-** Carbon estimate per letter, reported only (QS-019)
-* Immutability, constraint RB-13 (QS-008)
-* Security (QS-009)
-* Usability with missing data (QS-010)
-* Testability (QS-011)
-* Efficiency
-** Generation time of preview and PDF (QS-012)
-** Time and memory of a download (QS-014)
+The tree below shows every quality goal and constraint with the scenarios that
+make it measurable. The ranking and the reasons for it are in
+xref:quality-goals[Quality Goals]. Each goal has its own section below; other
+parts of the documentation link to it by its anchor.
+
+* xref:qg-001-accessibility-and-standards-conformance[QG-001 Accessibility and standards conformance]
+** PDF/A (xref:qs-001-pdfa-konformitaet[QS-001])
+** Accessible PDF (xref:qs-002-barrierefreies-pdf[QS-002])
+** Accessible preview (xref:qs-003-barrierefreie-vorschau[QS-003])
+* xref:qg-002-fidelity[QG-002 Fidelity]
+** Preview equals PDF (xref:qs-004-wiedergabetreue-vorschau-und-pdf[QS-004])
+** DIN 5008 (xref:qs-005-din-5008-masshaltigkeit[QS-005])
+** Style fidelity to the central DOCX specification (xref:qs-013-stiltreue-zur-zentralen-docx-vorgabe[QS-013])
+* xref:qg-004-integrability[QG-004 Integrability]
+** Integration into a host application (xref:qs-007-integration-in-host-anwendung[QS-007])
+* xref:qg-006-sustainability[QG-006 Sustainability (resource consumption)]
+** Backend: CPU time, allocation and heap (xref:qs-015-backend-resource-consumption[QS-015])
+** Preview in the browser (xref:qs-016-preview-resource-consumption-in-the-browser[QS-016])
+** Transferred bytes and bundle size (xref:qs-017-transferred-bytes[QS-017])
+** Growth of database and template versions (xref:qs-018-growth-of-database-and-template-versions[QS-018])
+** Carbon estimate per letter, reported only (xref:qs-019-carbon-estimate-per-letter[QS-019])
+* xref:qg-003-maintainability-by-business-users[QG-003 Maintainability by business users]
+** Letterhead maintained by business users (xref:qs-006-briefpapier-pflege-durch-fachanwender[QS-006])
+* Subordinate goals
+** xref:qg-005-traceability-to-template-versions[QG-005 Traceability to template versions]
+*** Referenced versions are kept (xref:qs-018-growth-of-database-and-template-versions[QS-018])
+** xref:qg-007-security[QG-007 Security]
+*** Access protection for downloads (xref:qs-009-zugriffsschutz-beim-download[QS-009])
+** xref:qg-008-usability-with-missing-data[QG-008 Usability with missing data]
+*** Missing placeholders are visible (xref:qs-010-fehlende-platzhalter-sichtbar[QS-010])
+** xref:qg-009-efficiency[QG-009 Efficiency]
+*** Generation time of preview and PDF (xref:qs-012-erzeugungsdauer[QS-012])
+*** Time and memory of a download (xref:qs-014-download-time-and-memory[QS-014])
+* Constraints, not traded against goals
+** xref:quality-constraint-immutability[Immutability, RB-13] (xref:qs-008-unveraenderliche-schreiben[QS-008])
+** xref:quality-constraint-testability[Testability, RB-05] (xref:qs-011-testabdeckung-als-build-gate[QS-011])
+
+=== How the goals are described
+
+Each goal names where it comes from.
+
+* *Based on ISO/IEC 25010:* the goal uses a quality characteristic of the
+  product quality model in
+  https://www.iso.org/standard/78176.html[ISO/IEC 25010:2023]. Its section
+  summarizes the characteristic in our own words and then states our
+  interpretation: what letterwright means by it, where it deviates and what it
+  leaves out.
+* *Own goal:* the standard has no matching characteristic. The section states
+  only our interpretation and, where it helps, the closest characteristic of
+  the standard.
+
+The summaries of the standard are paraphrases, not quotations. The 2023
+edition renamed some characteristics; the former names of the 2011 edition are
+given where they are still common.
+
+The sections were drafted with AI assistance on 2026-12-04 (issue #127) and
+are not yet reviewed by the owner.
+
+[[qg-001-accessibility-and-standards-conformance]]
+=== QG-001: Accessibility and Standards Conformance
+
+*Rank:* 1 of the top goals. *Origin:* based on ISO/IEC 25010.
+
+*In ISO/IEC 25010:* the characteristic _interaction capability_ (called
+_usability_ in the 2011 edition) describes how well specified users can
+interact with a product to complete their tasks. Two of its
+sub-characteristics cover accessibility: _inclusivity_, use by people of
+different backgrounds, and _user assistance_, use by people with the widest
+range of characteristics and capabilities, for example with impaired sight.
+The 2011 edition called the latter _accessibility_.
+
+*Our interpretation:* letterwright narrows the characteristic to two
+artifacts, the preview in the browser and the saved PDF, and makes it
+checkable against external standards: WCAG 2.1 AA for the preview, PDF/UA-1
+and PDF/A-2b for the PDF. Standards conformance goes beyond the standard's
+characteristic. PDF/A is about archiving, not about users; it belongs to this
+goal because both standards are checked by the same tool and because a saved
+letter is an official document. Other sub-characteristics of interaction
+capability, such as learnability, are not part of this goal.
+
+*Scenarios:*
+
+* xref:qs-001-pdfa-konformitaet[QS-001]: every saved letter passes the PDF/A-2b check.
+* xref:qs-002-barrierefreies-pdf[QS-002]: saved letters are tagged and pass the PDF/UA-1 check.
+* xref:qs-003-barrierefreie-vorschau[QS-003]: the preview meets WCAG 2.1 AA and works fully by keyboard.
+
+[[qg-002-fidelity]]
+=== QG-002: Fidelity
+
+*Rank:* 2 of the top goals. *Origin:* own goal.
+
+*Our interpretation:* what the clerk sees is what the recipient gets. The
+preview and the saved PDF have the same pages and break points, a letter on a
+business letterhead keeps the positions of DIN 5008, and its typography
+follows the central DOCX specification of the organization. Fidelity is about
+the appearance of one letter across its representations, not about the
+correctness of its content; filling in the right data is the job of the host
+and of the templates. The closest characteristic of the standard is
+_functional correctness_, which is about correct results in general, not
+about the same appearance in two renderings.
+
+*Scenarios:*
+
+* xref:qs-004-wiedergabetreue-vorschau-und-pdf[QS-004]: preview and PDF have the same page count and break points.
+* xref:qs-005-din-5008-masshaltigkeit[QS-005]: address field, information block and fold marks are at the positions of DIN 5008.
+* xref:qs-013-stiltreue-zur-zentralen-docx-vorgabe[QS-013]: letters match the central DOCX specification in font, sizes, spacing and positions.
+
+[[qg-004-integrability]]
+=== QG-004: Integrability
+
+*Rank:* 3 of the top goals. *Origin:* own goal.
+
+*Our interpretation:* a development team embeds letterwright into an existing
+Spring Boot and React application with little effort. The library adapts to
+the host, not the other way round: it uses the host's transaction, security,
+database and document storage through ports and runs in the host's JVM and
+page. Integrability covers the effort of the integration and the stability of
+the interface to the host. The closest characteristic of the standard is
+_compatibility_, with _interoperability_ and _co-existence_; it asks whether
+two products exchange information or share an environment, not how much work
+it takes to make one part of the other.
+
+*Scenarios:*
+
+* xref:qs-007-integration-in-host-anwendung[QS-007]: a team integrates the library into an existing application within one working day.
+
+[[qg-006-sustainability]]
+=== QG-006: Sustainability (Resource Consumption)
+
+*Rank:* 4 of the top goals. *Origin:* own goal.
+
+*Our interpretation:* every letter costs as little memory, CPU time,
+transferred data and storage as possible over its life cycle of preview,
+saving, download and storage, in the host's JVM, in the clerk's browser and in
+the build. The consumption is measured, compared with the baseline of `main`
+and an absolute budget, and checked in the pipeline. An estimate of the carbon
+emissions per letter after ISO/IEC 21031 (SCI) is reported without a gate.
+The closest characteristic of ISO/IEC 25010 is _resource utilization_ under
+_performance efficiency_. QG-006 differs in three ways: it is ranked above
+response time (xref:qg-009-efficiency[QG-009]), it judges the consumption per
+functional unit and its trend instead of a limit under load, and it includes
+the build itself. When CPU time and memory conflict, CPU time wins as long as
+memory stays within its budget.
+
+*Scenarios:*
+
+* xref:qs-015-backend-resource-consumption[QS-015]: CPU time, allocation and heap of the backend stay within baseline and budget.
+* xref:qs-016-preview-resource-consumption-in-the-browser[QS-016]: pagination in the browser stays within baseline and budget.
+* xref:qs-017-transferred-bytes[QS-017]: transferred bytes and bundle size stay within baseline and budget.
+* xref:qs-018-growth-of-database-and-template-versions[QS-018]: template versions and letters grow the database only by bounded amounts.
+* xref:qs-019-carbon-estimate-per-letter[QS-019]: every measuring run on `main` reports the carbon estimate per letter.
+
+[[qg-003-maintainability-by-business-users]]
+=== QG-003: Maintainability by Business Users
+
+*Rank:* 5 of the top goals. *Origin:* based on ISO/IEC 25010.
+
+*In ISO/IEC 25010:* _maintainability_ describes how effectively and
+efficiently the intended maintainers can modify a product, for example to
+correct it, improve it or adapt it. Its sub-characteristics are modularity,
+reusability, analysability, modifiability and testability. The maintainers it
+has in mind are developers.
+
+*Our interpretation:* letterwright turns the maintainer around. The goal is
+not about changing the code of the library, but about business users without
+technical knowledge changing letterheads, letter templates and text blocks
+themselves, without developers and without a deployment. In terms of the
+standard this is closer to _operability_ and _learnability_ of the
+administration than to maintainability of the code. The maintainability of
+the code itself is covered by the constraints and gates of the build
+(xref:quality-constraint-testability[RB-05]), not by this goal. A conflict
+with xref:qg-006-sustainability[QG-006] is questioned critically before QG-006
+wins, because maintenance by business users is a central business
+requirement.
+
+*Scenarios:*
+
+* xref:qs-006-briefpapier-pflege-durch-fachanwender[QS-006]: a business user changes logo, slogan or a text block without developers and without a deployment.
+
+[[qg-005-traceability-to-template-versions]]
+=== QG-005: Traceability to Template Versions
+
+*Rank:* subordinate. *Origin:* own goal.
+
+*Our interpretation:* a saved letter can be assigned to the versions of the
+letterhead and the letter template it was created from. Versions a saved
+letter refers to are kept; only versions without such a reference may be
+removed (xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007],
+xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]). That the
+letter itself never changes is not part of this goal but the constraint
+xref:quality-constraint-immutability[RB-13]. The characteristic
+_accountability_ of the standard traces actions to the one who did them; QG-005
+traces a document to its templates.
+
+*Scenarios:*
+
+* xref:qs-018-growth-of-database-and-template-versions[QS-018]: versions that a saved letter refers to are protected from the cleanup.
+
+[[qg-007-security]]
+=== QG-007: Security
+
+*Rank:* subordinate. *Origin:* based on ISO/IEC 25010.
+
+*In ISO/IEC 25010:* _security_ describes how far a product protects
+information and data, so that people and other products have the access that
+fits their kind and level of authorization, and how far it defends against
+attacks. Its sub-characteristics are confidentiality, integrity,
+non-repudiation, accountability, authenticity and resistance.
+
+*Our interpretation:* letterwright does not authenticate anyone and keeps no
+user accounts; the host does. The goal covers what the library itself
+controls: a letter is downloaded, deleted or listed only if the host releases
+it. A refused request by ID looks the same as a request for a letter that does
+not exist, and the list filters before it counts and pages, so that neither
+content nor metadata of other letters leaks. Integrity of saved letters is covered by the constraint
+xref:quality-constraint-immutability[RB-13]; the protection against harmful
+templates is tracked as a risk
+(xref:r-004-template-injection-durch-vorlagen[R-004]).
+
+*Scenarios:*
+
+* xref:qs-009-zugriffsschutz-beim-download[QS-009]: a user without permission receives neither the content nor confidential metadata of a letter, by ID or in the list.
+
+[[qg-008-usability-with-missing-data]]
+=== QG-008: Usability with Missing Data
+
+*Rank:* subordinate. *Origin:* based on ISO/IEC 25010.
+
+*In ISO/IEC 25010:* _user error protection_ is a sub-characteristic of
+_interaction capability_. It describes how far a product prevents users from
+operating it wrongly or from making mistakes.
+
+*Our interpretation:* the risk in letterwright is not a wrong click but a
+letter that looks complete and is not. When a value without a default is
+missing, the preview shows the placeholder marked, so that the clerk sees the
+gap before saving. The goal covers this one case of missing data; other
+aspects of interaction capability are part of
+xref:qg-001-accessibility-and-standards-conformance[QG-001] or not a goal.
+
+*Scenarios:*
+
+* xref:qs-010-fehlende-platzhalter-sichtbar[QS-010]: a missing value is shown as a marked placeholder instead of an empty text.
+
+[[qg-009-efficiency]]
+=== QG-009: Efficiency
+
+*Rank:* subordinate. *Origin:* based on ISO/IEC 25010.
+
+*In ISO/IEC 25010:* _performance efficiency_ describes how far a product
+performs its functions within given limits of time and throughput and uses
+resources efficiently under given conditions. Its sub-characteristics are
+time behaviour, resource utilization and capacity.
+
+*Our interpretation:* QG-009 covers time behaviour and capacity: the preview
+and the PDF are available fast enough not to disturb the clerk, also with
+parallel requests, and a download needs only memory bounded by the size of the
+PDF. Resource utilization per letter and its trend belong to
+xref:qg-006-sustainability[QG-006], which is ranked higher. When the two
+conflict, QG-006 wins.
+
+*Scenarios:*
+
+* xref:qs-012-erzeugungsdauer[QS-012]: preview and PDF of a two-page letter are available within the limits, also with 10 parallel requests.
+* xref:qs-014-download-time-and-memory[QS-014]: parallel downloads deliver the PDF fast enough with bounded additional heap.
+
+[[quality-constraints]]
+=== Constraints in the Quality Tree
+
+Two quality properties are binding constraints of
+xref:architecture-constraints[Architecture Constraints], not goals to trade.
+They stand in the tree because scenarios check them.
+
+[[quality-constraint-immutability]]
+==== Immutability of Saved Letters (RB-13)
+
+A saved letter stays byte-identical, and every delivered PDF matches the
+checksum computed at save time. Until 2026-12-03 this was part of QG-005. In
+terms of ISO/IEC 25010 it is the _integrity_ of security, held as a
+constraint.
+
+* xref:qs-008-unveraenderliche-schreiben[QS-008]: a saved letter stays byte-identical, even if templates or data change later.
+
+[[quality-constraint-testability]]
+==== Testability (RB-05)
+
+Backend and frontend keep 80 % line and branch coverage per module, checked in
+CI. In terms of ISO/IEC 25010 this is part of _testability_ under
+maintainability, held as a gate.
+
+* xref:qs-011-testabdeckung-als-build-gate[QS-011]: a pull request that lowers the coverage of a module below 80 % fails in CI.
 
 include::10-quality-requirements/generated/doc-10001-quality-scenarios.adoc[]
 
