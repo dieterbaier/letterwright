@@ -7,7 +7,7 @@ owner: 'Architecture'
 created: '2026-12-03'
 updated: '2026-12-04'
 reviewed: false
-summary: 'The build gets a resource gate that fails a pull request when a value of QS-015 to QS-018 exceeds its tolerance against the baseline of main or its absolute budget. Only an approval of the owner for the head commit, the affected metrics and a reason lifts it, marked by the label accepted-regression. A path filter in a changes job skips unaffected jobs in pull requests and on main, a weekly full run replaces running everything on main, and one aggregating gate job fails closed. The architecture documentation is validated, built and published only when one of its inputs changes. This revises the rejection of a path filter in ADR-011.'
+summary: 'The build gets a resource gate that fails a pull request when a value of QS-015 to QS-018 exceeds its tolerance against the baseline of main or its absolute budget. Only an approval of the owner for the head commit, the affected metrics and a reason lifts it, marked by the label accepted-regression. A path filter in a changes job skips unaffected jobs in pull requests and on main, a manual full run replaces running everything on main, and one aggregating gate job fails closed. The architecture documentation is validated, built and published only when one of its inputs changes. This revises the rejection of a path filter in ADR-011.'
 derived_from:
 - type: external
   description: 'Clarification of the quality goal sustainability with the owner on 2026-12-03 (epic #110): tolerances, budgets, label accepted-regression, measurement in pull requests and on main, path filter'
@@ -59,7 +59,7 @@ relations:
 - type: addresses
   target: QS-019-carbon-estimate-per-letter
   status: proposed
-  rationale: 'Every run on main that measures, and the weekly full run, reports the runner minutes of the run, without a gate.'
+  rationale: 'Every run on main that measures, including a manual full run, reports the runner minutes of the run, without a gate.'
   reviewed: false
 - type: depends_on
   target: ADR-027-tools-for-resource-measurement-and-carbon-estimate
@@ -69,7 +69,7 @@ relations:
 - type: affects
   target: QS-011-testabdeckung-als-build-gate
   status: proposed
-  rationale: 'With the path filter, the coverage gate runs only when the filter finds a relevant change, in pull requests and on main. The filter fails closed, and the weekly full run runs everything.'
+  rationale: 'With the path filter, the coverage gate runs only when the filter finds a relevant change, in pull requests and on main. The filter fails closed, and a manual full run runs everything.'
   reviewed: false
 metadata_version: '1.0'
 ---
@@ -83,7 +83,7 @@ filter applies on `main` too and that the architecture documentation is built
 and published only when it changes. The owner chose to change this ADR
 directly instead of writing a new one, because nothing of it is implemented
 yet. Changed with AI assistance: the decision on 2026-12-04, the filter rules
-for `main` and for `architekturdoku.yml`, the options M1 to M3 and D1 to D3,
+for `main` and for `architekturdoku.yml`, the review rule, the options M1 to M3 and D1 to D3,
 the consequences and the relations to QS-011, QS-019 and ADR-011. Everything
 else is unchanged and was accepted before.
 
@@ -149,6 +149,10 @@ Owner decision of 2026-12-04 (issue #124):
   builds and publishes the architecture documentation only when one of its
   inputs changes. A change of only code or only the README neither builds nor
   publishes it.
+* *No scheduled full run:* nothing is built in a week without a change. A
+  full run is started manually when someone is unsure or wants to build
+  everything. The owner accepts the risk that a relevant path wrongly listed
+  as irrelevant goes unnoticed for a while; reviews watch for it.
 
 Binding owner decisions of 2026-12-03 on PR #121:
 
@@ -310,13 +314,20 @@ issue #124. Not yet accepted.
   the push is missing, is the null commit or is no ancestor of the pushed
   commit, for example after a force push, `changes` reports "run everything".
   If the comparison itself fails, `changes` fails, as in a pull request.
-. *Weekly full run instead of "on `main` always".* `build.yml` gets a
-  `schedule` trigger once a week and a `workflow_dispatch` trigger. Both run
-  everything on `main`, without the filter: backend, frontend, measurements,
-  verdict and, after a successful `gate`, `baseline-publish`. This run takes
-  over the safety net that running everything on every push to `main` was.
-  A relevant path wrongly listed as irrelevant shows up within a week. Drift
-  that no commit causes, such as a new runner image, shows up as well.
+. *Manual full run instead of "on `main` always".* `build.yml` gets a
+  `workflow_dispatch` trigger that runs everything on `main`, without the
+  filter: backend, frontend, measurements, verdict and, after a successful
+  `gate`, `baseline-publish`. There is no scheduled run (owner decision of
+  2026-12-04).
+. *Why a forgotten path is a small risk.* The filter fails closed: a new path
+  that matches no group runs everything. Forgetting to add a new path
+  therefore costs one run too many, not one too few. Only a relevant path
+  covered by the explicit list of irrelevant paths is skipped wrongly, for
+  example a build input placed below a directory listed as irrelevant. That
+  list is reviewed, and every entry has a reason.
+. *Review rule.* A review of a pull request checks every change of a path
+  list in `build.yml` or `architekturdoku.yml`, and every new file below a
+  path listed as irrelevant, for whether it is really irrelevant.
 . *Baseline after a skipped run.* If the filter skips the measurements on
   `main`, `resources`, `resource-verdict` and `baseline-publish` do not run,
   and the baseline stays where it is. That is correct and needs no rule in
@@ -325,7 +336,7 @@ issue #124. Not yet accepted.
   same baseline, and the next measuring run on `main` descends from its
   commit. `baseline-publish` runs only when `resources` ran in the same run.
 . *Report on `main`.* SCI, PDF size and runner minutes are reported by every
-  run on `main` that measures, and by the weekly full run
+  run on `main` that measures, including a manual full run
   (xref:qs-019-carbon-estimate-per-letter[QS-019]). A run that only checks the
   filter reports nothing.
 . *Inputs of the documentation.* `architekturdoku.yml` gets its own `changes`
@@ -464,17 +475,24 @@ The previous rule. A wrong path list shows up on the next push to `main`.
 Every documentation commit on `main` pays for a full build with measurements.
 Contradicts the owner decision of 2026-12-04; kept for comparison.
 
-===== M2: Filter on `main` and a weekly full run
+===== M2: Filter on `main`, a weekly and a manual full run
 
 Pushes to `main` are filtered like pull requests. A scheduled run once a week
 and a manual start run everything. A wrong path list shows up within a week;
-drift without a commit, such as a new runner image, shows up as well. Costs
-one full run per week.
+drift without a commit, such as a new runner image, shows up as well. Builds
+every week, also in weeks without a change, and GitHub disables scheduled
+workflows of a public repository after 60 days without activity. Proposed
+first on 2026-12-04 and rejected by the owner: building without a change
+contradicts QG-006.
 
-===== M3: Filter on `main` without a full run
+===== M3: Filter on `main` and a manual full run
 
-Cheapest. A wrong path list shows up only when a later change happens to
-trigger the skipped job, possibly never.
+Pushes to `main` are filtered like pull requests; a manual start runs
+everything. Nothing runs without a change. A relevant path wrongly listed as
+irrelevant shows up only when a review notices it, a later change triggers
+the skipped job, or someone starts a full run. Because the filter fails
+closed, only an entry of the reviewed list of irrelevant paths can cause
+this.
 
 ==== Filter for the documentation (owner decision of 2026-12-04)
 
@@ -565,11 +583,12 @@ s| Sum s| +5 s| +2 s| -3 s| ?
 |===
 | Criterion | M1 | M2 | M3
 | Documentation-only push to `main` runs no build (owner decision) | -1 | +1 | +1
+| Nothing runs without a change (owner decision) | +1 | -1 | +1
 | Few runner minutes | -1 | 0 | +1
 | A wrong path list shows up soon | +1 | 0 | -1
-| Drift without a commit shows up | 0 | +1 | -1
+| Drift without a commit shows up | 0 | +1 | 0
 | Simple to maintain | +1 | 0 | +1
-s| Sum s| 0 s| +2 s| +1
+s| Sum s| +1 s| +1 s| +3
 |===
 
 .Filter for the documentation
@@ -602,8 +621,7 @@ environment allows self-review; L4 would still not use the label.
   quantity QS-019 reports.
 * Changes of only code or only the README neither build nor publish the
   architecture documentation.
-* The weekly full run shows drift that no commit causes, such as a new runner
-  image.
+* Nothing is built in a week without a change.
 * No filter or measurement error can turn the gate green.
 * Branch protection can later require the single check `gate` without being
   blocked by skipped jobs.
@@ -614,12 +632,14 @@ environment allows self-review; L4 would still not use the label.
 
 * A path list that marks a relevant path as irrelevant lets a change pass
   without the gates. Mitigated by the explicit, reviewed list of irrelevant
-  paths and by running everything for unknown paths. Since running everything
-  on every push to `main` was dropped on 2026-12-04, such a failure shows up
-  only in the weekly full run, up to a week after the merge.
-* The weekly full run costs runner minutes even in weeks without a change.
-* GitHub disables scheduled workflows of a public repository after 60 days
-  without activity; then the weekly full run stops until the next commit.
+  paths, by running everything for unknown paths and by the review rule.
+  Since running everything on every push to `main` was dropped on 2026-12-04
+  and there is no scheduled run, such a failure may go unnoticed until a
+  review, a later change or a manual full run finds it. The owner accepts
+  this risk.
+* Drift that no commit causes, such as a new runner image, shows up only in
+  the next measuring run, where it looks like a change of the pull request
+  (xref:r-011-noise-of-resource-measurements-on-shared-runners[R-011]).
 * The inputs of the documentation are a second path list to maintain. A
   missing input leaves the published documentation stale until the next
   documentation change or a manual start.
@@ -639,9 +659,9 @@ environment allows self-review; L4 would still not use the label.
 * Create the label `accepted-regression` in the repository.
 * Enable branch protection or a ruleset with `gate` and `docs-gate` as
   required checks, at the latest before the resource gate becomes binding.
-* Implement the `changes` job and `docs-gate` in `architekturdoku.yml`, the
-  weekly full run and the filter on `main` in `build.yml`. Which issue takes
-  this is open; see the open questions.
+* Implement the `changes` job, `docs-gate` and the manual full run in
+  `architekturdoku.yml` (issue #130). The filter on `main` and the manual
+  full run of `build.yml` belong to the measurement issues #115 to #117.
 
 === Impact
 
@@ -667,12 +687,9 @@ include::generated/adr-029-resource-gate-and-path-filter-in-the-build-traceabili
 
 === Open Questions
 
-* Which issue implements the filter of `architekturdoku.yml` and the weekly
-  full run? The filter of `build.yml` belongs to the measurement issues #115
-  to #117, but `architekturdoku.yml` does not depend on any measurement and
-  could come first. Proposal: a separate task under epic #110.
-* Is once a week the right interval for the full run?
-* Apart from that, none for the decision. The architecture review answered the former
+* None for the decision. The owner answered the questions of 2026-12-04:
+  the filter of `architekturdoku.yml` is a separate task under epic #110
+  (#130), and there is no scheduled full run. The architecture review answered the former
   questions with recommendations, which are part of the decision above: a
   structured pull request comment as the record of an approval, required
   checks for `gate` and the documentation check before the resource gate
@@ -686,6 +703,6 @@ proposals of this draft on 2026-12-03. ADR-011 has a note in its status that
 points to this ADR; its accepted text is not rewritten.
 
 The changes of 2026-12-04 (issue #124) need the owner's acceptance: the
-filter on `main` with the weekly full run (M2), the filter of
+filter on `main` with a manual full run (M3), the filter of
 `architekturdoku.yml` with `docs-gate` (D2) and the changed relations to
 QS-011, QS-019 and ADR-011.

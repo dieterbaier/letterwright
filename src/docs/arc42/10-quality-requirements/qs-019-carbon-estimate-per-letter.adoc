@@ -7,7 +7,7 @@ owner: 'Architecture'
 created: '2026-12-03'
 updated: '2026-12-04'
 reviewed: false
-summary: 'Every run on main that measures, and the weekly full run, reports the estimated carbon emissions of the life cycle of one letter, the PDF size and the runner minutes, without a gate.'
+summary: 'Every run on main that measures reports the estimated carbon emissions of the life cycle of one letter, the PDF size and the runner minutes, without a gate.'
 derived_from:
 - type: external
   description: 'Clarification of the quality goal sustainability with the owner on 2026-12-03 (epic #110)'
@@ -54,7 +54,7 @@ reviewed the retention period and the scope of the estimate in PR #120.
 |===
 | Element | Description
 | Source | Owner, green IT consultant
-| Stimulus | A run of the pipeline on `main` that measures completes: a push to `main` whose changes the path filter finds relevant, or the weekly full run (xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]).
+| Stimulus | A run of the pipeline on `main` that measures completes: a push to `main` whose changes the path filter finds relevant, or a manual full run (xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]).
 | Environment | Build pipeline with the measurements of xref:qs-015-backend-resource-consumption[QS-015], xref:qs-016-preview-resource-consumption-in-the-browser[QS-016] and xref:qs-017-transferred-bytes[QS-017].
 | Artifact | Report of the pipeline.
 | Response | The report shows the SCI per letter life cycle, or the operational SCI while the embodied emissions are not included with confirmed parameters, its parts, the model version, the PDF size of the reference letters and the runner minutes of the run, and the change against the previous measuring run on `main`.
