@@ -29,6 +29,7 @@
 
 # Irrelevant, each with its reason
 - src/application/*                 # application code; the documentation includes none of it
+- src/quality/*                     # budgets, schemas and comparability key of the resource gate; the documentation describes them but includes none of them
 - src/examples/*                    # sample letters for the prototype; not included in the documentation
 - prototyp/*                        # prototype; not included in the documentation
 - gradle/*                          # build of the application

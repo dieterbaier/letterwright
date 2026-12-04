@@ -59,6 +59,8 @@ head=$(change README.md) || exit 2
 check "README only, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
 head=$(change src/application/backend/Example.java) || exit 2
 check "application code only, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
+head=$(change src/quality/resources/budgets.json) || exit 2
+check "budgets of the resource gate only, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
 head=$(change diary/example.adoc progress/example.adoc) || exit 2
 check "diary and progress, push" run=false EVENT_NAME=push BEFORE_SHA="$start" HEAD_SHA="$head"
 head=$(change src/docs/arc42/example.adoc README.md) || exit 2
