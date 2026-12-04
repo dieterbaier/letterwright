@@ -1,0 +1,44 @@
+# Path list of architekturdoku.yml for .github/scripts/path-filter.sh
+# (ADR-029). A path that matches no rule runs everything.
+# Review rule (AGENTS.md): every change of this list, and every new file below
+# a path listed as irrelevant, is checked in review.
+
+# Inputs: the documentation and what it includes
++ src/docs/*
++ features/*
+
+# Inputs: the build of the documentation
++ build.sh
++ metamodel/*
++ templates/*
++ scripts/*
++ tools/*
++ .gitmodules
++ .github/workflows/architekturdoku.yml
++ .github/scripts/path-filter.sh
++ .github/scripts/path-filter-test.sh
++ .github/path-filter/architekturdoku.txt
+
+# Inputs: the agent adapters, which the same workflow checks
++ skills/*
++ adapters/*
++ AGENTS.md
++ general-semantic-contracts.md
++ .github/copilot-instructions.md
+
+# Irrelevant, each with its reason
+- src/application/*                 # application code; the documentation includes none of it
+- src/examples/*                    # sample letters for the prototype; not included in the documentation
+- prototyp/*                        # prototype; not included in the documentation
+- gradle/*                          # build of the application
+- gradlew                           # build of the application
+- gradlew.bat                       # build of the application
+- gradle.properties                 # build of the application
+- settings.gradle.kts               # build of the application
+- .github/workflows/build.yml       # workflow of the application
+- .github/path-filter/build.txt     # path list of the application workflow
+- README.md                         # not part of the documentation
+- LICENSE                           # not part of the documentation
+- diary/*                           # project diary; not part of the documentation
+- progress/*                        # progress files; not part of the documentation
+- .gitignore                        # does not change tracked inputs
