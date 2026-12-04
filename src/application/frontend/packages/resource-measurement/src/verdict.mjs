@@ -38,10 +38,13 @@ function percent(ratio) {
  *        merge base, null when they did not exist there; ignored for other events
  * @param {object | null} input.result  the measured result, null when it is missing
  * @param {object | null} input.baseline  baseline.json of resource-baseline, null without one
+ * @param {object | null} input.baselineBudgets  budgets.json at the commit of the baseline; needed
+ *        whenever a baseline exists, to tell a metric introduced or redefined after the baseline
+ *        from one that is missing from it
  * @param {{regression: object | null, rebaselining: object | null}} input.approvals
  * @returns {{passed: boolean, errors: string[], failures: string[], notes: string[], rows: object[]}}
  */
-export function judge({ event, budgets, comparability, base, result, baseline, approvals }) {
+export function judge({ event, budgets, comparability, base, result, baseline, baselineBudgets = null, approvals }) {
   const errors = [];
   const failures = [];
   const notes = [];
@@ -52,7 +55,14 @@ export function judge({ event, budgets, comparability, base, result, baseline, a
   errors.push(...schemaErrors('budgets', budgets), ...schemaErrors('comparability', comparability));
   if (result === null) errors.push('The result of the measurement is missing.');
   else errors.push(...schemaErrors('result', result));
-  if (baseline !== null) errors.push(...schemaErrors('result', baseline).map((e) => `baseline: ${e}`));
+  if (baseline !== null) {
+    errors.push(...schemaErrors('result', baseline).map((e) => `baseline: ${e}`));
+    if (baselineBudgets === null) {
+      errors.push('budgets.json at the commit of the baseline is missing.');
+    } else {
+      errors.push(...schemaErrors('budgets', baselineBudgets).map((e) => `baseline commit: ${e}`));
+    }
+  }
   if (pullRequest && base !== null) {
     errors.push(...schemaErrors('budgets', base.budgets).map((e) => `merge base: ${e}`));
     errors.push(...schemaErrors('comparability', base.comparability).map((e) => `merge base: ${e}`));
@@ -92,11 +102,29 @@ export function judge({ event, budgets, comparability, base, result, baseline, a
   }
   if (errors.length > 0) return done();
 
-  // Which metrics get no regression comparison, and why.
+  // What this pull request changes in the reviewed definitions. Adding a metric
+  // needs no approval; redefining, downgrading, dropping a metric, removing it
+  // from an event or changing the key is a deliberate rebaselining and needs
+  // the owner's approval (ADR-027, ADR-029). Report metrics count as well.
   const baseDefinitions = pullRequest && base !== null ? new Map(base.budgets.metrics.map((m) => [m.id, m])) : null;
   const keyChangedInPullRequest = pullRequest && base !== null && !isDeepStrictEqual(base.comparability.key, declared);
-  const baselineKeyDiffers = baseline !== null && !isDeepStrictEqual(baseline.context.key, declared);
+  const newInPullRequest = new Set();
+  const changedInPullRequest = new Set();
+  if (pullRequest) {
+    for (const metric of budgets.metrics) {
+      const before = baseDefinitions?.get(metric.id);
+      if (before === undefined) newInPullRequest.add(metric.id);
+      else if (keyChangedInPullRequest || !sameDefinition(before, metric)) changedInPullRequest.add(metric.id);
+    }
+    for (const id of baseDefinitions?.keys() ?? []) {
+      if (!definitions.has(id)) {
+        changedInPullRequest.add(id);
+        notes.push(`Metric ${id} is dropped from budgets.json.`);
+      }
+    }
+  }
 
+  const baselineKeyDiffers = baseline !== null && !isDeepStrictEqual(baseline.context.key, declared);
   if (baseline === null) {
     notes.push('No baseline on resource-baseline yet: no regression comparison (bootstrap).');
   } else if (baselineKeyDiffers && pullRequest && !keyChangedInPullRequest) {
@@ -115,8 +143,8 @@ export function judge({ event, budgets, comparability, base, result, baseline, a
 
   const regressions = [];
   const overBudget = [];
-  const rebaselined = [];
   const baselineRecords = new Map((baseline?.records ?? []).map((r) => [r.id, r]));
+  const baselineDefinitions = new Map((baselineBudgets?.metrics ?? []).map((m) => [m.id, m]));
 
   for (const metric of expected) {
     const record = measured.get(metric.id);
@@ -133,26 +161,31 @@ export function judge({ event, budgets, comparability, base, result, baseline, a
     };
     rows.push(row);
     if (metric.kind === 'report') {
-      row.status = 'reported';
+      row.status = changedInPullRequest.has(metric.id) ? 'reported (rebaselining)' : 'reported';
       continue;
     }
 
-    const baseDefinition = baseDefinitions?.get(metric.id);
-    const isNew = pullRequest && (base === null || baseDefinition === undefined);
-    const redefined = baseDefinition !== undefined && !sameDefinition(baseDefinition, metric);
+    const atBaseline = baselineDefinitions.get(metric.id);
     const baselineRecord = baselineRecords.get(metric.id);
 
     if (baseline === null) {
       row.status = 'no comparison (bootstrap)';
-    } else if (isNew) {
+    } else if (newInPullRequest.has(metric.id)) {
       row.status = 'no comparison (new metric)';
-    } else if (keyChangedInPullRequest || redefined) {
+    } else if (changedInPullRequest.has(metric.id)) {
       row.status = 'no comparison (rebaselining)';
-      rebaselined.push(metric.id);
     } else if (baselineKeyDiffers) {
       row.status = 'no comparison (rebaselined)';
+    } else if (atBaseline === undefined || !sameDefinition(atBaseline, metric)) {
+      // Introduced or redefined on main after the baseline was published; the
+      // pull request that did so needed its own approval.
+      row.status = 'no comparison (introduced or redefined after the baseline)';
     } else if (baselineRecord === undefined) {
-      row.status = 'no comparison (not yet in the baseline)';
+      row.status = 'missing from the baseline';
+      errors.push(
+        `Metric ${metric.id} is missing from the baseline, although its definition is unchanged since the ` +
+          'baseline was published.',
+      );
     } else {
       row.baseline = baselineRecord.median;
       row.change = relativeChange(record.median, baselineRecord.median);
@@ -167,6 +200,7 @@ export function judge({ event, budgets, comparability, base, result, baseline, a
       row.status = row.status === 'ok' ? 'over budget' : `${row.status}, over budget`;
     }
   }
+  const rebaselined = [...changedInPullRequest];
 
   if (pullRequest) {
     const violating = [...new Set([...regressions, ...overBudget])];

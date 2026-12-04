@@ -246,10 +246,12 @@ jobs:
           path: ${{ runner.temp }}/resources
 
       # Exit code 2 of ls-remote: no baseline yet (bootstrap). Any other error
-      # fails the job instead of judging without a baseline.
+      # fails the job instead of judging without a baseline. With a baseline,
+      # budgets.json at its commit tells a metric introduced or redefined after
+      # the baseline from one that is missing from it; its absence fails.
       - name: Fetch the baseline
         env:
-          OUT: ${{ runner.temp }}/resources/baseline.json
+          DIR: ${{ runner.temp }}/resources
         run: |
           set +e
           git ls-remote --exit-code --heads origin resource-baseline > /dev/null
@@ -257,7 +259,9 @@ jobs:
           set -e
           case $status in
             0) git fetch --quiet origin resource-baseline
-               git show FETCH_HEAD:baseline.json > "$OUT" ;;
+               git show FETCH_HEAD:baseline.json > "$DIR/baseline.json"
+               commit=$(jq -er '.context.commit' "$DIR/baseline.json")
+               git show "$commit:src/quality/resources/budgets.json" > "$DIR/baseline-budgets.json" ;;
             2) echo "No branch resource-baseline yet." ;;
             *) echo "Could not query resource-baseline (exit $status)." >&2; exit 1 ;;
           esac
@@ -297,6 +301,7 @@ jobs:
           --event "$EVENT"
           --result "$DIR/result.json"
           --baseline "$DIR/baseline.json"
+          --baseline-budgets "$DIR/baseline-budgets.json"
           --base-budgets "$DIR/base-budgets.json"
           --base-comparability "$DIR/base-comparability.json"
           --approvals "$DIR/approvals.json"

@@ -23,6 +23,7 @@ function pullRequest(overrides = {}) {
     base: { budgets: budgets(), comparability: comparability() },
     result: result([record(BUNDLE, 1000)]),
     baseline: baseline(1000),
+    baselineBudgets: budgets(),
     approvals: noApprovals,
     ...overrides,
   });
@@ -36,10 +37,13 @@ function onMain(overrides = {}) {
     base: null,
     result: result([record(BUNDLE, 1000)]),
     baseline: baseline(1000),
+    baselineBudgets: budgets(),
     approvals: noApprovals,
     ...overrides,
   });
 }
+
+const rebaselining = (metrics) => ({ regression: null, rebaselining: approval(metrics, 'rebaselining') });
 
 describe('verdict in a pull request', () => {
   it('passes within the tolerance', () => {
@@ -165,6 +169,63 @@ describe('verdict in a pull request', () => {
     assert.match(verdict.failures[0], /rebaselining/);
   });
 
+  it('needs the approval of the owner when the pull request downgrades a gate metric to a report metric', () => {
+    const downgraded = budgets(metric({ kind: 'report', tolerance: null }));
+    const without = pullRequest({ budgets: downgraded, result: result([record(BUNDLE, 5000)]) });
+    assert.equal(without.passed, false);
+    assert.match(without.failures[0], /rebaselining without the owner's approval for: qs-017/);
+    assert.equal(without.rows[0].status, 'reported (rebaselining)');
+
+    const approved = pullRequest({ budgets: downgraded, approvals: rebaselining([BUNDLE]) });
+    assert.equal(approved.passed, true, summary(approved));
+  });
+
+  it('needs the approval of the owner when the pull request drops a metric', () => {
+    const other = metric({ id: 'qs-017.bundle.other.gzip-bytes' });
+    const before = budgets(metric(), other);
+    const without = pullRequest({ base: { budgets: before, comparability: comparability() } });
+    assert.equal(without.passed, false);
+    assert.match(without.failures[0], /qs-017.bundle.other.gzip-bytes/);
+    assert.match(without.notes.join('\n'), /dropped from budgets.json/);
+
+    const approved = pullRequest({
+      base: { budgets: before, comparability: comparability() },
+      approvals: rebaselining([other.id]),
+    });
+    assert.equal(approved.passed, true, summary(approved));
+  });
+
+  it('needs the approval of the owner when the pull request removes a metric from an event', () => {
+    const verdict = pullRequest({
+      budgets: budgets(metric({ events: ['push', 'workflow_dispatch'] })),
+      result: result([]),
+    });
+    assert.equal(verdict.passed, false);
+    assert.match(verdict.failures[0], /rebaselining without the owner's approval for: qs-017/);
+  });
+
+  it('fails when an unchanged metric is missing from the baseline', () => {
+    const empty = result([], { commit: BASE_COMMIT });
+    const verdict = pullRequest({ baseline: empty });
+    assert.equal(verdict.passed, false);
+    assert.match(verdict.errors[0], /missing from the baseline, although its definition is unchanged/);
+    assert.equal(verdict.rows[0].status, 'missing from the baseline');
+    assert.equal(onMain({ baseline: empty }).passed, false);
+  });
+
+  it('tolerates a metric missing from the baseline that was introduced after it', () => {
+    const empty = result([], { commit: BASE_COMMIT });
+    const verdict = pullRequest({ baseline: empty, baselineBudgets: { schemaVersion: 1, metrics: [] } });
+    assert.equal(verdict.passed, true, summary(verdict));
+    assert.equal(verdict.rows[0].status, 'no comparison (introduced or redefined after the baseline)');
+  });
+
+  it('fails without the definitions at the commit of the baseline', () => {
+    const verdict = pullRequest({ baselineBudgets: null });
+    assert.equal(verdict.passed, false);
+    assert.match(verdict.errors[0], /budgets.json at the commit of the baseline is missing/);
+  });
+
   it('compares no new metric and needs no approval for it', () => {
     const added = metric({ id: 'qs-017.bundle.other.gzip-bytes' });
     const verdict = pullRequest({
@@ -220,6 +281,15 @@ describe('verdict on main', () => {
     const verdict = onMain({ baseline: baseline(1000, { keyOverrides: { node: '24.14.0' } }) });
     assert.equal(verdict.passed, true, summary(verdict));
     assert.equal(verdict.rows[0].status, 'no comparison (rebaselined)');
+  });
+
+  it('does not compare a metric redefined after the baseline was published', () => {
+    const verdict = onMain({
+      budgets: budgets(metric({ tolerance: 0.1 })),
+      result: result([record(BUNDLE, 3000)]),
+    });
+    assert.equal(verdict.passed, true, summary(verdict));
+    assert.equal(verdict.rows[0].status, 'no comparison (introduced or redefined after the baseline)');
   });
 
   it('fails a manual run whose measuring context differs from the reviewed key', () => {
