@@ -3,6 +3,7 @@ package dieterbaier.letterwright.usecases.out;
 import dieterbaier.letterwright.domain.model.BusinessReference;
 import dieterbaier.letterwright.domain.model.Page;
 import dieterbaier.letterwright.domain.model.PageRequest;
+import dieterbaier.letterwright.domain.model.letter.DocumentReference;
 import dieterbaier.letterwright.domain.model.letter.Letter;
 import dieterbaier.letterwright.domain.model.letter.LetterFromSnapshot;
 import dieterbaier.letterwright.domain.model.letter.LetterId;
@@ -26,6 +27,12 @@ public interface LetterRepository {
      * query, that is before paginating and counting (QS-009); {@link Letter#isVisible()} defines what visible means.
      */
     Page<Letter> visibleFor(BusinessReference reference, PageRequest request);
+
+    /**
+     * Whether a saved letter refers to the PDF, also a logically deleted one, because a logical deletion keeps the PDF
+     * (ADR-025). Within a transaction it also sees the letters saved in it but not yet committed.
+     */
+    boolean refersTo(DocumentReference document);
 
     /** Replaces the saved letter with the same ID, for example with the logically deleted one. */
     void replace(Letter changed);
