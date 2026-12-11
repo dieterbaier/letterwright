@@ -24,6 +24,7 @@ dependencies {
     testImplementation(libs.jmolecules.ddd)
     // Only for the fixture classes that reproduce a rule violation.
     testImplementation(libs.spring.context)
+    testImplementation(libs.jakarta.persistence.api)
 }
 
 // Proof that the null gate takes effect with the arguments of the production code (ADR-019).

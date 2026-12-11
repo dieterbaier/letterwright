@@ -119,4 +119,9 @@ class HexagonalArchitectureTest {
     void adaptersAreIsolatedFromEachOther() {
         ArchitectureRules.adaptersAreIsolatedFromEachOther(BASE).check(productionCode);
     }
+
+    @Test
+    void libraryUsesNoJpa() {
+        ArchitectureRules.libraryUsesNoJpa(BASE).check(productionCode);
+    }
 }

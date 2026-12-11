@@ -190,6 +190,11 @@ class ArchitectureRulesDetectViolationsTest {
     }
 
     @Test
+    void persistenceAdapterWithJpaEntityViolatesTheRule() {
+        detectsViolation(ArchitectureRules.libraryUsesNoJpa(FIXTURE), "PersistenceAdapterWithJpa");
+    }
+
+    @Test
     void adaptersWithoutMutualDependencySatisfyTheRule() {
         JavaClasses allowed = new ClassFileImporter()
                 .importClasses(WebAdapter.class, RenderingAdapter.class, HostAdapter.class);
