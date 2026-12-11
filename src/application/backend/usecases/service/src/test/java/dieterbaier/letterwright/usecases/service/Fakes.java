@@ -420,6 +420,7 @@ final class Fakes {
         private final Snapshots snapshots;
         Runnable before = () -> { };
         Optional<RuntimeException> after = Optional.empty();
+        Optional<RuntimeException> referenceFailure = Optional.empty();
         int query;
 
         LetterStore(Snapshots snapshots) {
@@ -457,6 +458,15 @@ final class Fakes {
                     .toList();
             return new Page<>(visible.stream().skip(request.offset()).limit(request.size()).toList(),
                     visible.size(), request);
+        }
+
+        /** Like the database query: over all saved letters, also the logically deleted ones. */
+        @Override
+        public boolean refersTo(DocumentReference document) {
+            referenceFailure.ifPresent(error -> {
+                throw error;
+            });
+            return saved.values().stream().anyMatch(letter -> letter.document().equals(document));
         }
 
         @Override
