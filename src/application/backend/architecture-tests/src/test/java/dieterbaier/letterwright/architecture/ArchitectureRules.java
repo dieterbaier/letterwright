@@ -277,4 +277,13 @@ final class ArchitectureRules {
                 .should().notDependOnEachOther()
                 .because("an adapter bypassing the use cases undermines the ports (ADR-015)");
     }
+
+    /** The library brings no JPA, so that it registers nothing in the host's persistence unit (ADR-006, QS-007). */
+    static ArchRule libraryUsesNoJpa(String base) {
+        return noClasses()
+                .that().resideInAPackage(base + "..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "jakarta.persistence..", "javax.persistence..", "org.hibernate..", "org.springframework.data..")
+                .because("persistence uses Spring JDBC and must not touch the host's JPA configuration (ADR-006)");
+    }
 }
