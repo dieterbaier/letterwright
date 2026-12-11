@@ -4,7 +4,8 @@
  * and not on Spring (pattern from ADR-016). The callback on saving through the user interface is described by the SPI,
  * not by this package.
  *
- * <p>Today there is one use case: {@link dieterbaier.letterwright.api.SaveLetter}.
+ * <p>Today there are two use cases: {@link dieterbaier.letterwright.api.SaveLetter} and
+ * {@link dieterbaier.letterwright.api.CheckDocumentReference}.
  *
  * <p>For all types of this package:
  * <ul>

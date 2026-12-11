@@ -90,6 +90,7 @@ class HostSeesOnlySpiAndApiTest {
     @Test
     void aSourceWithOnlyApiTypesCompiles() throws IOException {
         assertThat(compile("import dieterbaier.letterwright.api.SaveLetter;")).isEmpty();
+        assertThat(compile("import dieterbaier.letterwright.api.CheckDocumentReference;")).isEmpty();
     }
 
     /** The auto-configuration stays visible so that a host can exclude it. Nothing else of the starter. */
@@ -107,6 +108,8 @@ class HostSeesOnlySpiAndApiTest {
         "dieterbaier.letterwright.adapter.out.host.HostPermissions",
         "dieterbaier.letterwright.adapter.in.api.ApiSaveLetter",
         "dieterbaier.letterwright.usecases.in.SaveLetter",
+        "dieterbaier.letterwright.adapter.in.api.ApiCheckDocumentReference",
+        "dieterbaier.letterwright.usecases.in.CheckDocumentReference",
         "dieterbaier.letterwright.starter.RoleAuthorizationCheck",
     })
     void aSourceWithTypesOutsideSpiAndApiDoesNotCompile(String type) throws IOException {
