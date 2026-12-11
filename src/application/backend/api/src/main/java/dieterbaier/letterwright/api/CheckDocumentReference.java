@@ -13,6 +13,12 @@ package dieterbaier.letterwright.api;
  * before its letter is committed; without the grace period, the host would remove the PDF of a letter that is being
  * saved.
  *
+ * <p><b>Deciding on a removal:</b> check the age of the PDF first. Then call this operation with a database read state
+ * established only after that, for example outside a running transaction of the host, and use the answer immediately
+ * for this one removal and for nothing else. A transaction of the host that started earlier can keep a snapshot of the
+ * database (for example under {@code REPEATABLE READ}) in which a letter committed in the meantime is not visible. Its
+ * {@code false} would then be stale, and the host would remove the PDF of a saved letter.
+ *
  * <p>The check is bound to the key, not to the ID of a letter: one letter can end up with several objects in the DMS,
  * for example when the host repeats a store call itself. Only the object whose key a letter refers to belongs to it.
  *
@@ -20,8 +26,9 @@ package dieterbaier.letterwright.api;
  * letter still refers to its PDF.
  *
  * <p><b>Transaction:</b> Like every operation of the Java API, the call joins a running transaction and opens its own
- * only if none is running (Spring {@code REQUIRED}). An exception from this call marks a running transaction for
- * rollback.
+ * only if none is running (Spring {@code REQUIRED}). Joining serves a host that asks about the letters its own
+ * transaction has saved and not yet committed; it is not the read state for deciding on a removal (see above). An
+ * exception from this call marks a running transaction for rollback.
  */
 public interface CheckDocumentReference {
 
