@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Schema of letterwright (ADR-006). The host includes this file in its master changelog, for example
+  <include file="dieterbaier/letterwright/db/changelog.xml"/>; optionally the starter runs it itself (#149).
+  All tables and constraints carry the prefix from the changelog parameter letterwright.table-prefix, default lw_.
+  The host sets it before the include if it needs another one; the adapter must be configured with the same prefix.
+  Only portable Liquibase types; tested against PostgreSQL and MariaDB.
+-->
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <property name="letterwright.table-prefix" value="lw_" global="true"/>
+
+    <changeSet id="letterwright-001-templates" author="letterwright">
+        <createTable tableName="${letterwright.table-prefix}letterhead">
+            <column name="id" type="varchar(36)">
+                <constraints primaryKey="true" primaryKeyName="${letterwright.table-prefix}pk_letterhead"/>
+            </column>
+            <column name="name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="type" type="varchar(32)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="${letterwright.table-prefix}letterhead_version">
+            <column name="letterhead_id" type="varchar(36)">
+                <constraints nullable="false"
+                        foreignKeyName="${letterwright.table-prefix}fk_letterhead_version"
+                        referencedTableName="${letterwright.table-prefix}letterhead" referencedColumnNames="id"/>
+            </column>
+            <column name="number" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state" type="varchar(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content" type="clob">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sample_data" type="clob">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="${letterwright.table-prefix}letterhead_version"
+                columnNames="letterhead_id, number" constraintName="${letterwright.table-prefix}pk_letterhead_version"/>
+
+        <createTable tableName="${letterwright.table-prefix}letter_template">
+            <column name="id" type="varchar(36)">
+                <constraints primaryKey="true" primaryKeyName="${letterwright.table-prefix}pk_letter_template"/>
+            </column>
+            <column name="name" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="letterhead_id" type="varchar(36)">
+                <constraints nullable="false"
+                        foreignKeyName="${letterwright.table-prefix}fk_letter_template_letterhead"
+                        referencedTableName="${letterwright.table-prefix}letterhead" referencedColumnNames="id"/>
+            </column>
+            <column name="reference_type" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <createTable tableName="${letterwright.table-prefix}letter_template_version">
+            <column name="letter_template_id" type="varchar(36)">
+                <constraints nullable="false"
+                        foreignKeyName="${letterwright.table-prefix}fk_letter_template_version"
+                        referencedTableName="${letterwright.table-prefix}letter_template" referencedColumnNames="id"/>
+            </column>
+            <column name="number" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state" type="varchar(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="content" type="clob">
+                <constraints nullable="false"/>
+            </column>
+            <column name="sample_data" type="clob">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="${letterwright.table-prefix}letter_template_version"
+                columnNames="letter_template_id, number"
+                constraintName="${letterwright.table-prefix}pk_letter_template_version"/>
+    </changeSet>
+</databaseChangeLog>
