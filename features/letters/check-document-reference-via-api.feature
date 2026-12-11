@@ -7,7 +7,12 @@ Feature: Check document reference via the Java API
   A host with its own DMS asks through the Java API whether a saved letter
   refers to a key of its storage (ADR-025). Like every operation of the Java API,
   the call joins the host's transaction (ADR-023), so that the host also sees
-  the letters it has saved in it.
+  the letters it has saved in it. For a removal, that is not the right read
+  state: the host checks the age of the PDF first and then asks with a read
+  state established after that, for example outside its own running
+  transaction. An older snapshot does not see a letter committed in the
+  meantime. That case needs a real database and is checked with the
+  persistence (#6).
 
   Scenario Outline: The host receives the answer of the use case
     Given the use case answers for key "dms/4711-1": <answer>
