@@ -62,6 +62,38 @@ We propose:
 * **Supported databases** in the MVP: PostgreSQL and MariaDB/MySQL, both
   tested with Testcontainers in CI. H2 only for fast tests.
 
+==== Details fixed by the implementation (#145)
+
+Proposed with AI assistance on 2026-12-11 with issue #145; awaiting the
+owner's review.
+
+* The changelog is the classpath resource
+  `dieterbaier/letterwright/db/changelog.xml`. The prefix is the changelog
+  parameter `letterwright.table-prefix`; the changelog sets `lw_` only if the
+  host has not set it before. Tables, primary keys and foreign keys all carry
+  the prefix, because constraint names are unique per schema in PostgreSQL.
+* The adapter receives the same prefix as the value type `TablePrefix`. Because
+  the prefix becomes part of SQL statements, it allows only a lower-case letter
+  followed by up to 15 lower-case letters, digits and underscores.
+* IDs are stored as `varchar(36)`, not as a native UUID type: PostgreSQL and
+  MariaDB map UUID columns differently in JDBC.
+* The sample data of a template version is stored as JSON text in a `clob`.
+  A data context holds only texts, lists and maps with text keys, which JSON
+  represents without loss; the domain validates them again when it restores
+  them. Jackson comes from the Spring Boot BOM.
+* `TemplateRepository.replace` reads the stored state with `SELECT … FOR UPDATE`
+  and compares it in the same transaction, instead of a revision column. A
+  locking read waits for a concurrent replacement and then sees its committed
+  result, even inside a host transaction with an older snapshot (MariaDB's
+  default `REPEATABLE READ`). A plain read would compare against the old
+  snapshot and overwrite the concurrent change; a test on MariaDB proves this.
+  The comparison includes name, letterhead, reference type and type, so that a
+  concurrent rename is not lost either.
+* Tests run with Testcontainers against PostgreSQL 17 and MariaDB 11.4. There
+  is no H2 in the tests: every repository test runs on both databases.
+* An ArchUnit rule forbids `jakarta.persistence`, `org.hibernate` and Spring Data
+  in the whole library.
+
 === Context
 
 The owner wants database agnosticism, Liquibase and BLOB storage with a port
@@ -147,7 +179,8 @@ include::generated/adr-006-datenbankagnostische-persistenz-traceability.adoc[lev
 
 === Open Questions
 
-* Which databases do the planned host applications use? (Q-ARCH-001)
+* Which databases do the planned host applications use? (Q-ARCH-001; answered
+  for the MVP on 2026-12-11: PostgreSQL and MariaDB)
 
 === Review Notes
 

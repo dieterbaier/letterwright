@@ -201,7 +201,8 @@ xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007] and the runtime view
 Which databases do the planned host applications use? Proposal for the MVP:
 PostgreSQL and MariaDB/MySQL.
 
-Answer: Open.
+Answer: For the MVP PostgreSQL and MariaDB (Owner, 2026-12-11, when #6 was
+sliced). Further databases follow when a host requires them (ADR-006).
 
 [[q-arch-002]]
 === Q-ARCH-002: Known hosts
