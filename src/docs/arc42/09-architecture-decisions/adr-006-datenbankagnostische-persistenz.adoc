@@ -2,15 +2,18 @@
 id: ADR-006-datenbankagnostische-persistenz
 type: ADR
 title: 'Database-agnostic persistence with JDBC and Liquibase'
-status: proposed
+status: accepted
 owner: 'Architecture'
 created: '2026-11-14'
-reviewed: false
+reviewed: true
 summary: 'Persistence through Spring JDBC with a portable Liquibase changelog and a configurable table prefix; PDFs as BLOBs through the port DocumentStore; tests against PostgreSQL and MariaDB.'
 derived_from:
 - type: external
   description: 'Issue #1 project idea and the owner''s answers in the issue'
   uri: https://github.com/dieterbaier/letterwright/issues/1
+- type: external
+  description: 'Owner review of PR #150 on 2026-12-13 (issue #145): ADR-006 accepted; only JPA and Hibernate are excluded, Spring Data JDBC stays an option'
+  uri: https://github.com/dieterbaier/letterwright/pull/150
 tags:
 - decision
 - persistence
@@ -19,19 +22,19 @@ tags:
 relations:
 - type: depends_on
   target: ADR-002-hexagonale-architektur-und-ports
-  status: proposed
+  status: accepted
   rationale: 'Persistence is an adapter behind repository and storage ports.'
-  reviewed: false
+  reviewed: true
 - type: addresses
   target: QS-007-integration-in-host-anwendung
-  status: proposed
+  status: accepted
   rationale: 'No interference with the host''s JPA configuration.'
-  reviewed: false
+  reviewed: true
 - type: introduces_risk
   target: R-006-unterschiede-der-datenbanken-bei-blobs
-  status: proposed
+  status: accepted
   rationale: 'BLOB types and size limits differ per database.'
-  reviewed: false
+  reviewed: true
 metadata_version: '1.0'
 ---
 [[adr-006-datenbankagnostische-persistenz]]
@@ -39,14 +42,16 @@ metadata_version: '1.0'
 
 === Status
 
-Proposed.
+Accepted on 2026-12-13 by the owner in the review of PR #150 (issue #145),
+together with its outgoing relations.
 
-This ADR was created with AI assistance. It counts as an architecture decision
-only once the responsible owner has reviewed and accepted it.
+Drafted with AI assistance. The details fixed by the implementation were
+adjusted to the findings of that review: the rule against JPA no longer covers
+Spring Data JDBC, and a replacement writes only the versions that changed.
 
 === Decision
 
-We propose:
+We decide:
 
 * Persistence adapters based on **Spring JDBC** (`JdbcClient`), not JPA. This
   way the library registers no entities in the host's `EntityManager`.
@@ -64,8 +69,8 @@ We propose:
 
 ==== Details fixed by the implementation (#145)
 
-Proposed with AI assistance on 2026-12-11 with issue #145; awaiting the
-owner's review.
+Drafted with AI assistance on 2026-12-11 with issue #145 and reviewed by the
+owner in PR #150.
 
 * The changelog is the classpath resource
   `dieterbaier/letterwright/db/changelog.xml`. The prefix is the changelog
@@ -89,10 +94,24 @@ owner's review.
   snapshot and overwrite the concurrent change; a test on MariaDB proves this.
   The comparison includes name, letterhead, reference type and type, so that a
   concurrent rename is not lost either.
+* A replacement inserts new versions, updates changed ones and leaves
+  unchanged ones alone. It never deletes a version: snapshots and letters
+  refer to versions through restrictive foreign keys, and removing a version is
+  the separately guarded cleanup of
+  xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028]. The
+  replacing state must belong to the same template and keep all its versions;
+  otherwise the adapter rejects the call before it reads or writes anything.
+* Each `UPDATE` must affect exactly one row; anything else aborts the
+  replacement. A failure rolls back the whole transaction, including the
+  host's own writes when the host opened it.
 * Tests run with Testcontainers against PostgreSQL 17 and MariaDB 11.4. There
   is no H2 in the tests: every repository test runs on both databases.
-* An ArchUnit rule forbids `jakarta.persistence`, `org.hibernate` and Spring Data
-  in the whole library.
+* An ArchUnit rule forbids JPA in the whole library: `jakarta.persistence`,
+  `javax.persistence`, `org.hibernate` and `org.springframework.data.jpa`.
+  Spring Data JDBC is not forbidden. It registers no entities; its repository
+  scans, bean names and mapping configuration can be isolated from the host.
+  The adapter uses `JdbcClient` because a few tables do not need more, not
+  because of a rule.
 
 === Context
 
@@ -156,6 +175,13 @@ s| Sum s| +2 s| 0 s| +1
 ==== Neutral or Follow-Up
 
 * Extend the list of supported databases if a host requires Oracle or SQL Server.
+  The `DataSource` selects the database, but Liquibase translates only the
+  schema, not handwritten SQL or locking semantics. A further database therefore
+  gets a small adapter-local dialect strategy where its SQL differs (locking,
+  quoting, large values). The dialect is detected through `DatabaseMetaData`, can
+  optionally be overridden, and an unsupported database fails clearly. Every
+  advertised database joins the test matrix for migration, repository and
+  concurrency.
 
 === Impact
 
@@ -184,4 +210,5 @@ include::generated/adr-006-datenbankagnostische-persistenz-traceability.adoc[lev
 
 === Review Notes
 
-The list of supported databases must be confirmed with the owner.
+The owner confirmed PostgreSQL and MariaDB for the MVP on 2026-12-11 and
+accepted this ADR on 2026-12-13 in the review of PR #150.
