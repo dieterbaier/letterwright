@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "context": {
-    "commit": "c0cabb0f42d19613f19852aca033507f83582ad6",
-    "runId": "47342971331",
-    "date": "2026-12-04T13:22:53.306Z",
+    "commit": "582cb99d97d7cc1aa037709a319a572e2879cecd",
+    "runId": "49149201470",
+    "date": "2026-12-13T18:50:16.419Z",
     "runnerImage": "ubuntu26 20261129.15.1",
-    "cpuModel": "AMD EPYC 7763 64-Core Processor",
+    "cpuModel": "Intel(R) Xeon(R) 6975P-C",
     "key": {
       "harness": "@letterwright/resource-measurement@0.1.0",
       "resultSchema": 1,
