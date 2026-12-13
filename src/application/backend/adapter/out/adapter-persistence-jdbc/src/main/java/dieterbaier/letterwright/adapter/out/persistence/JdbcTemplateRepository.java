@@ -10,9 +10,13 @@ import dieterbaier.letterwright.domain.model.template.VersionNumber;
 import dieterbaier.letterwright.usecases.out.ReplaceOutcome;
 import dieterbaier.letterwright.usecases.out.TemplateRepository;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import javax.sql.DataSource;
+import org.springframework.jdbc.JdbcUpdateAffectedIncorrectNumberOfRowsException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -25,6 +29,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * locking read waits for a concurrent replacement and then sees its committed result, even inside a transaction of the
  * host whose snapshot is older. A plain read could compare against that old snapshot and overwrite the concurrent
  * change.
+ *
+ * <p>It writes only the versions that changed and never deletes one: snapshots and letters will refer to stored
+ * versions through restrictive foreign keys, and removing a version is the separately guarded cleanup of ADR-028.
  */
 public final class JdbcTemplateRepository implements TemplateRepository {
 
@@ -59,32 +66,53 @@ public final class JdbcTemplateRepository implements TemplateRepository {
 
     @Override
     public ReplaceOutcome replace(LetterTemplate loaded, LetterTemplate changed) {
+        requireSuccessor(loaded.id(), loaded.versions(), changed.id(), changed.versions());
         return transaction.execute(status -> {
             Optional<LetterTemplate> stored = loadLetterTemplate(loaded.id(), LOCK);
             if (stored.isEmpty() || !sameState(stored.get(), loaded)) {
                 return new ReplaceOutcome.Stale();
             }
-            jdbc.sql("UPDATE " + letterTemplates + " SET name = ?, letterhead_id = ?, reference_type = ? WHERE id = ?")
-                    .params(changed.name(), text(changed.letterhead()), changed.referenceType(), text(changed.id()))
-                    .update();
-            writeVersions(letterTemplateVersions, "letter_template_id", changed.id(), changed.versions());
+            updateOne("UPDATE " + letterTemplates + " SET name = ?, letterhead_id = ?, reference_type = ? WHERE id = ?",
+                    changed.name(), text(changed.letterhead()), changed.referenceType(), text(changed.id()));
+            writeChangedVersions(letterTemplateVersions, "letter_template_id", stored.get().versions(),
+                    changed.versions());
             return new ReplaceOutcome.Replaced();
         });
     }
 
     @Override
     public ReplaceOutcome replace(Letterhead loaded, Letterhead changed) {
+        requireSuccessor(loaded.id(), loaded.versions(), changed.id(), changed.versions());
         return transaction.execute(status -> {
             Optional<Letterhead> stored = loadLetterhead(loaded.id(), LOCK);
             if (stored.isEmpty() || !sameState(stored.get(), loaded)) {
                 return new ReplaceOutcome.Stale();
             }
-            jdbc.sql("UPDATE " + letterheads + " SET name = ?, type = ? WHERE id = ?")
-                    .params(changed.name(), changed.type().name(), text(changed.id()))
-                    .update();
-            writeVersions(letterheadVersions, "letterhead_id", changed.id(), changed.versions());
+            updateOne("UPDATE " + letterheads + " SET name = ?, type = ? WHERE id = ?",
+                    changed.name(), changed.type().name(), text(changed.id()));
+            writeChangedVersions(letterheadVersions, "letterhead_id", stored.get().versions(), changed.versions());
             return new ReplaceOutcome.Replaced();
         });
+    }
+
+    /**
+     * Rejected before anything is read or written: the lock and the comparison protect {@code loaded}, so a
+     * {@code changed} of another template would overwrite that one unchecked, and a missing version would have to be
+     * deleted.
+     */
+    private static void requireSuccessor(TemplateId loaded, List<TemplateVersion> loadedVersions, TemplateId changed,
+            List<TemplateVersion> changedVersions) {
+        if (!loaded.equals(changed)) {
+            throw new IllegalArgumentException("A template can only be replaced by a state of itself: " + loaded
+                    + " is not " + changed);
+        }
+        if (!numbers(changedVersions).containsAll(numbers(loadedVersions))) {
+            throw new IllegalArgumentException("A replacement keeps every version of template " + loaded);
+        }
+    }
+
+    private static List<VersionNumber> numbers(List<TemplateVersion> versions) {
+        return versions.stream().map(TemplateVersion::number).toList();
     }
 
     private Optional<LetterTemplate> loadLetterTemplate(TemplateId id, String lock) {
@@ -118,15 +146,36 @@ public final class JdbcTemplateRepository implements TemplateRepository {
                 .list();
     }
 
-    /** Versions only grow and change state; replacing all rows keeps the mapping simple. */
-    private void writeVersions(String table, String owner, TemplateId id, List<TemplateVersion> versions) {
-        jdbc.sql("DELETE FROM " + table + " WHERE " + owner + " = ?").param(text(id)).update();
-        for (TemplateVersion version : versions) {
-            jdbc.sql("INSERT INTO " + table + " (" + owner + ", number, state, content, sample_data)"
-                            + " VALUES (?, ?, ?, ?, ?)")
-                    .params(text(id), version.number().value(), version.state().name(), version.content(),
-                            SampleDataJson.write(version.sampleData()))
-                    .update();
+    /**
+     * Inserts new versions and updates changed ones; an unchanged version, typically the history, is not written.
+     * A publication touches at most two rows, so the statements are not batched.
+     */
+    private void writeChangedVersions(String table, String owner, List<TemplateVersion> stored,
+            List<TemplateVersion> changed) {
+        Map<VersionNumber, TemplateVersion> before = stored.stream()
+                .collect(Collectors.toMap(TemplateVersion::number, Function.identity()));
+        for (TemplateVersion version : changed) {
+            TemplateVersion previous = before.get(version.number());
+            if (previous == null) {
+                jdbc.sql("INSERT INTO " + table + " (" + owner + ", number, state, content, sample_data)"
+                                + " VALUES (?, ?, ?, ?, ?)")
+                        .params(text(version.template()), version.number().value(), version.state().name(),
+                                version.content(), SampleDataJson.write(version.sampleData()))
+                        .update();
+            } else if (!state(previous).equals(state(version))) {
+                updateOne("UPDATE " + table + " SET state = ?, content = ?, sample_data = ? WHERE " + owner
+                                + " = ? AND number = ?",
+                        version.state().name(), version.content(), SampleDataJson.write(version.sampleData()),
+                        text(version.template()), version.number().value());
+            }
+        }
+    }
+
+    /** The row is locked, so anything but one row means the database is not in the state just read. */
+    private void updateOne(String sql, Object... params) {
+        int rows = jdbc.sql(sql).params(params).update();
+        if (rows != 1) {
+            throw new JdbcUpdateAffectedIncorrectNumberOfRowsException(sql, 1, rows);
         }
     }
 
@@ -146,10 +195,11 @@ public final class JdbcTemplateRepository implements TemplateRepository {
     }
 
     private static List<List<Object>> state(List<TemplateVersion> versions) {
-        return versions.stream()
-                .map(version -> List.<Object>of(version.reference(), version.state(), version.content(),
-                        version.sampleData()))
-                .toList();
+        return versions.stream().map(JdbcTemplateRepository::state).toList();
+    }
+
+    private static List<Object> state(TemplateVersion version) {
+        return List.of(version.reference(), version.state(), version.content(), version.sampleData());
     }
 
     private static String text(TemplateId id) {
