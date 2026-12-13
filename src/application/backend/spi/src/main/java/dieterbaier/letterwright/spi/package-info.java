@@ -9,6 +9,12 @@
  * {@link dieterbaier.letterwright.spi.DocumentStorage} for the host's DMS (ADR-025) are added; they do not count among
  * these three.
  *
+ * <p>The library calls these implementations; the host's code depends on the library, never the other way round. A
+ * host keeps it that way at runtime too: its implementations neither inject nor call the Java API
+ * ({@code dieterbaier.letterwright.api}). Injecting it can make the Spring context circular, and calling it while the
+ * library calls the implementation re-enters the same transaction. Work that needs the API, such as a cleanup job of
+ * the host's DMS, belongs in a separate bean (Q-ARCH-006).
+ *
  * <p>For all types of this package:
  * <ul>
  *   <li>No parameter and no return value is {@code null}. The package is {@code @NullMarked} (JSpecify); where a value

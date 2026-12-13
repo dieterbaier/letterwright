@@ -722,3 +722,35 @@ would rewrite the version history. Avoiding that is possible, but takes custom
 persistence logic for the versions, the part this adapter consists of anyway.
 The full reasoning is in
 xref:adr-006-why-no-spring-data-repository[ADR-006, “Why handwritten SQL and not a Spring Data repository”].
+
+[[q-arch-006]]
+=== Q-ARCH-006: Is it a dependency cycle when the host uses both the SPI and the API?
+
+Asked by the owner on 2026-12-13 (#151).
+
+Answer: No. In the source code the dependency always points from the host to
+the library: the host calls the modules `api` and implements the interfaces of
+`spi`, and the library knows nothing of the host. That the library calls the
+host's SPI implementations at runtime is dependency inversion: the calls go
+from the library to the host, the dependency stays with the host. The module
+graph is what decides, and it stays acyclic
+(xref:adr-016-schnittstelle-zur-host-anwendung[ADR-016]).
+
+The host can still build a cycle at runtime, in two ways:
+
+* *Bean cycle.* A SPI implementation of the host, for example its
+  `DocumentStorage`, has an API bean injected whose use case needs that very
+  SPI bean. Spring Boot refuses circular references by default and does not
+  start.
+* *Re-entry.* A SPI implementation, or the `LetterSaveCallback`, calls the API
+  while the library is calling it. The inner call joins the same transaction
+  (`REQUIRED`, xref:adr-023-speichern-in-einer-transaktion-des-hosts[ADR-023])
+  and can recurse or wait for locks the outer call holds.
+
+Therefore a host's SPI implementations neither inject nor call the API. Work
+that needs the API, such as a cleanup job of the host's DMS using
+`CheckDocumentReference`
+(xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]), belongs in a separate
+bean. The SPI documentation (`spi/package-info.java`) states this for hosts.
+The host context test planned with #10 is to check that the starter's context
+starts without a cycle.
