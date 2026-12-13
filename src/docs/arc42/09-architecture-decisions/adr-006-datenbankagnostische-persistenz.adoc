@@ -113,6 +113,45 @@ owner in PR #150.
   The adapter uses `JdbcClient` because a few tables do not need more, not
   because of a rule.
 
+[[adr-006-why-no-spring-data-repository]]
+==== Why handwritten SQL and not a Spring Data repository
+
+A recurring question is whether statements such as
+`jdbc.sql("SELECT name, type FROM …")` are less efficient than a Spring Data
+repository whose statements are formulated in advance. They are not, measurably,
+and for this aggregate a repository would cost more:
+
+* *Both end in the same place.* `JdbcClient` executes a `PreparedStatement`
+  with bound parameters through `JdbcTemplate`; Spring Data JDBC does the same
+  through the same `JdbcTemplate`. Values are never concatenated into SQL.
+  Formulating the SQL text in advance saves only assembling a short string,
+  nanoseconds against milliseconds for the round trip to the database. The
+  adapter builds its texts once anyway, because the table prefix does not
+  change.
+* *Statement caching belongs to the driver.* Whether the database prepares a
+  statement on the server and reuses its plan depends on the JDBC driver and
+  its configuration, not on the framework above it. The PostgreSQL driver, for
+  example, switches to a server-side prepared statement after five executions
+  of the same text (`prepareThreshold`); the MariaDB driver prepares on the
+  client side unless `useServerPrepStmts` is set. Both apply to handwritten SQL
+  as well, since the text per prefix is constant.
+* *Spring Data JDBC rewrites collections.* According to its reference
+  documentation, saving an existing aggregate deletes all referenced entities
+  and inserts them again. For a template that means its whole version history
+  on every draft edit, which the restrictive foreign keys of
+  xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] forbid.
+  The adapter instead writes only the versions that changed.
+* *Further adaptations would be needed:* the locking read requires `@Lock` on
+  every derived query, the configurable prefix a custom `NamingStrategy`, and
+  persistence entities next to the domain objects, which are rebuilt through
+  their `restore` factories with all rules checked rather than by reflection.
+
+The real cost of a replacement is reading and comparing the whole template
+under a lock. Should that become noticeable, a revision column is the lever, as
+a designed persistence token with its own tests, not a different framework.
+Spring Data JDBC is not ruled out (see the rule against JPA above); it simply
+brings nothing for a handful of tables.
+
 === Context
 
 The owner wants database agnosticism, Liquibase and BLOB storage with a port
