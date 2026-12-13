@@ -38,7 +38,7 @@ final class StoredTemplates {
             db.jdbc().sql("INSERT INTO " + table + " (" + owner + ", number, state, content, sample_data)"
                             + " VALUES (?, ?, ?, ?, ?)")
                     .params(text(version.template()), version.number().value(), version.state().name(),
-                            version.content(), SampleDataJson.write(version.sampleData()))
+                            version.content(), DataContextJson.write(version.sampleData()))
                     .update();
         }
     }
