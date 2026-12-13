@@ -143,7 +143,7 @@ logic for the versions, which is the part this adapter consists of anyway.
 
 *Integration effort.* Spring Data could instantiate validated objects through
 a static factory
-(https://docs.spring.io/spring-data/commons/reference/object-mapping.html#object-creation[object creation]).
+(https://docs.spring.io/spring-data/commons/reference/4.1/object-mapping.html#object-creation[object creation]).
 To keep the domain free of framework annotations, the project would still map
 separate persistence types to the domain objects, configure the table prefix
 through a `NamingStrategy`, put `@Lock` on the queries that read for a
