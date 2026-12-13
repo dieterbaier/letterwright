@@ -12,6 +12,7 @@ import dieterbaier.letterwright.usecases.out.TemplateRepository;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -110,8 +111,9 @@ public final class JdbcTemplateRepository implements TemplateRepository {
         }
     }
 
-    private static List<VersionNumber> numbers(List<TemplateVersion> versions) {
-        return versions.stream().map(TemplateVersion::number).toList();
+    /** A set, so that checking every loaded version stays linear in the number of versions. */
+    private static Set<VersionNumber> numbers(List<TemplateVersion> versions) {
+        return versions.stream().map(TemplateVersion::number).collect(Collectors.toUnmodifiableSet());
     }
 
     private Optional<LetterTemplate> loadLetterTemplate(TemplateId id, String header, String versions) {
