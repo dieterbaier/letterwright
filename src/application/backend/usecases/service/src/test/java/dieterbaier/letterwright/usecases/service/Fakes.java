@@ -93,6 +93,7 @@ final class Fakes {
 
         @Override
         public ReplaceOutcome replace(LetterTemplate loaded, LetterTemplate changed) {
+            requireSameTemplate(loaded.id(), changed.id());
             before.run();
             LetterTemplate saved = letterTemplates.get(loaded.id());
             if (saved == null || !state(saved.versions()).equals(state(loaded.versions()))) {
@@ -105,6 +106,7 @@ final class Fakes {
 
         @Override
         public ReplaceOutcome replace(Letterhead loaded, Letterhead changed) {
+            requireSameTemplate(loaded.id(), changed.id());
             before.run();
             Letterhead saved = letterheads.get(loaded.id());
             if (saved == null || !state(saved.versions()).equals(state(loaded.versions()))) {
@@ -113,6 +115,13 @@ final class Fakes {
             replacements++;
             store(changed);
             return new ReplaceOutcome.Replaced();
+        }
+
+        /** The precondition of the port; the services always replace a template by a state of itself. */
+        private static void requireSameTemplate(TemplateId loaded, TemplateId changed) {
+            if (!loaded.equals(changed)) {
+                throw new IllegalArgumentException(loaded + " is not " + changed);
+            }
         }
 
         /** Template versions are equal by their reference; the comparison needs the whole state. */

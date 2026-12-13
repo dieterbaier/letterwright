@@ -17,6 +17,10 @@ public interface TemplateRepository {
      * states, contents and sample data still equals {@code loaded}. Otherwise it replaces nothing. This way, content
      * that was not checked is never published (ADR-022).
      *
+     * <p>{@code changed} must be a later state of {@code loaded}: the same template, and it keeps every version of
+     * {@code loaded}. Otherwise the call throws an {@link IllegalArgumentException} and replaces nothing. Removing a
+     * version is the separate cleanup of ADR-028.
+     *
      * <p>An exception means: whether anything was replaced is uncertain.
      */
     ReplaceOutcome replace(LetterTemplate loaded, LetterTemplate changed);
