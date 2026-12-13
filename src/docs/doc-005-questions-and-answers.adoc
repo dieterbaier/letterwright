@@ -713,9 +713,12 @@ BLOB with port; Vitest; current versions; 80 % for everything; MIT; GitHub Packa
 Asked by the owner in the review of PR #150 (2026-12-13), and likely to be
 asked again.
 
-Answer: No. Both execute prepared statements with bound parameters through the
-same `JdbcTemplate`; statement caching is up to the JDBC driver. For templates
-with their version history a Spring Data JDBC repository would even write more,
-because it deletes and reinserts referenced entities on every save. The full
-reasoning is in
+Answer: Not for a reason that would justify a switch. Both use JDBC prepared
+statements, and this adapter builds its SQL texts once per instance; statement
+caching is up to the JDBC driver. No comparative benchmark has been performed.
+The decision rests on write semantics: with its standard save operation,
+Spring Data JDBC deletes and reinserts writable aggregate-owned children, which
+would rewrite the version history. Avoiding that is possible, but takes custom
+persistence logic for the versions, the part this adapter consists of anyway.
+The full reasoning is in
 xref:adr-006-why-no-spring-data-repository[ADR-006, “Why handwritten SQL and not a Spring Data repository”].

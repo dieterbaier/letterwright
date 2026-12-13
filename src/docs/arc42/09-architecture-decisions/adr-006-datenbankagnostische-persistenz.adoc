@@ -118,39 +118,44 @@ owner in PR #150.
 
 A recurring question is whether statements such as
 `jdbc.sql("SELECT name, type FROM …")` are less efficient than a Spring Data
-repository whose statements are formulated in advance. They are not, measurably,
-and for this aggregate a repository would cost more:
+repository whose statements are formulated in advance. Both approaches use JDBC
+prepared statements. This adapter constructs its SQL texts once per instance,
+so repeated string concatenation is not part of its query execution path.
+Whether the database prepares a statement on the server and reuses its plan is
+up to the JDBC driver and its configuration, for both approaches alike. No
+comparative performance benchmark has been performed; the decision is based on
+the required write semantics and the integration effort.
 
-* *Both end in the same place.* `JdbcClient` executes a `PreparedStatement`
-  with bound parameters through `JdbcTemplate`; Spring Data JDBC does the same
-  through the same `JdbcTemplate`. Values are never concatenated into SQL.
-  Formulating the SQL text in advance saves only assembling a short string,
-  nanoseconds against milliseconds for the round trip to the database. The
-  adapter builds its texts once anyway, because the table prefix does not
-  change.
-* *Statement caching belongs to the driver.* Whether the database prepares a
-  statement on the server and reuses its plan depends on the JDBC driver and
-  its configuration, not on the framework above it. The PostgreSQL driver, for
-  example, switches to a server-side prepared statement after five executions
-  of the same text (`prepareThreshold`); the MariaDB driver prepares on the
-  client side unless `useServerPrepStmts` is set. Both apply to handwritten SQL
-  as well, since the text per prefix is constant.
-* *Spring Data JDBC rewrites collections.* According to its reference
-  documentation, saving an existing aggregate deletes all referenced entities
-  and inserts them again. For a template that means its whole version history
-  on every draft edit, which the restrictive foreign keys of
-  xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] forbid.
-  The adapter instead writes only the versions that changed.
-* *Further adaptations would be needed:* the locking read requires `@Lock` on
-  every derived query, the configurable prefix a custom `NamingStrategy`, and
-  persistence entities next to the domain objects, which are rebuilt through
-  their `restore` factories with all rules checked rather than by reflection.
+*Write semantics.* With the standard save operation of Spring Data JDBC 4.1, an
+existing aggregate with writable, aggregate-owned child entities is saved by
+deleting those children and inserting them again
+(https://docs.spring.io/spring-data/relational/reference/4.1/jdbc/entity-persistence.html[reference],
+https://github.com/spring-projects/spring-data-relational/blob/4.1.2/spring-data-relational/src/main/java/org/springframework/data/relational/core/conversion/WritingContext.java[`WritingContext` at 4.1.2];
+`update` behaves the same). Mapped conventionally, with the versions as such
+children, every draft edit would rewrite the version history, and the
+restrictive foreign keys of
+xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028] would
+reject the deletion. This is not inevitable for every Spring Data JDBC design: a
+child collection can be excluded from automatic writes
+(https://docs.spring.io/spring-data/relational/reference/4.1/jdbc/mapping.html#read-only-properties[read-only properties])
+and written by a custom repository fragment. That keeps the custom persistence
+logic for the versions, which is the part this adapter consists of anyway.
 
-The real cost of a replacement is reading and comparing the whole template
-under a lock. Should that become noticeable, a revision column is the lever, as
-a designed persistence token with its own tests, not a different framework.
-Spring Data JDBC is not ruled out (see the rule against JPA above); it simply
-brings nothing for a handful of tables.
+*Integration effort.* Spring Data could instantiate validated objects through
+a static factory
+(https://docs.spring.io/spring-data/commons/reference/object-mapping.html#object-creation[object creation]).
+To keep the domain free of framework annotations, the project would still map
+separate persistence types to the domain objects, configure the table prefix
+through a `NamingStrategy`, put `@Lock` on the queries that read for a
+replacement, and isolate the repository scan, bean names and mapping
+configuration from the host's own Spring Data setup.
+
+For a handful of tables this infrastructure is not warranted. The positive
+reason for `JdbcClient` is that it preserves the identity of version rows with
+small, controlled delta writes. Spring Data JDBC is not ruled out (see the rule
+against JPA above). Should the full comparison of a template under a lock
+become costly, a revision column is the lever, as a designed persistence token
+with its own tests.
 
 === Context
 
