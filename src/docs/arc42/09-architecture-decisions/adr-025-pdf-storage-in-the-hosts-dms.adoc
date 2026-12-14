@@ -18,6 +18,8 @@ derived_from:
 - type: external
   description: 'Review of the owner on PR #89 (2026-12-01): option 2 accepted, answers to the five open questions, R-010 accepted as residual risk'
   uri: https://github.com/dieterbaier/letterwright/pull/89
+- type: conversation
+  description: 'Decision of the owner on 2026-12-14 on #147: the document key is stored without a length limit and found through an indexed hash, like the other values from the host (ADR-006)'
 tags:
 - decision
 - letters
@@ -317,6 +319,11 @@ the DMS are the goal of #60; the owner confirmed this in the review of PR #89.
 
 * #6: The document reference is persisted as a text key. The BLOB table is
   used only by the database store. The length of the key needs a limit.
+  Addendum 2026-12-14 (#147): superseded. The owner decided that the key, like
+  every value from the host, is stored without a length limit of letterwright's
+  own (xref:adr-006-datenbankagnostische-persistenz[ADR-006]). `DocumentKey`
+  therefore keeps checking only that it is not blank, and the host gets no new
+  obligation. The key is found through an indexed SHA-256 hash next to it.
 * `DownloadResult` and `DeletionResult` get new cases, each with a Gherkin
   scenario under `features/letters/` and a test.
 * The implementation secures and tests the case in which the DMS has removed
@@ -385,3 +392,6 @@ include::generated/adr-025-pdf-storage-in-the-hosts-dms-traceability.adoc[levelo
 * After the merge, the owner decided on 2026-12-01 how the overview learns
   about missing PDFs and how the host detects orphaned PDFs. Both are recorded
   as addenda (#91, #92).
+* On 2026-12-14 the owner decided with #147 that the document key has no
+  length limit of letterwright's own. This replaces the follow-up "the length
+  of the key needs a limit".
