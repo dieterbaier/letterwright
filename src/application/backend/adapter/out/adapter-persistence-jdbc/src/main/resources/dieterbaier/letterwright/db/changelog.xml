@@ -87,4 +87,61 @@
                 columnNames="letter_template_id, number"
                 constraintName="${letterwright.table-prefix}pk_letter_template_version"/>
     </changeSet>
+
+    <!--
+      Snapshots of a preview (ADR-007, ADR-021). Only an open snapshot holds its data context; the check constraint makes
+      an open one without it, or a consumed one with it, impossible. The foreign keys to both template versions have no
+      cascade: a stored snapshot, open or consumed, protects its versions from the cleanup of ADR-028.
+      The expiry is stored as epoch milliseconds, not as a timestamp: the meaning of a timestamp without time zone depends
+      on the session time zone, and older MariaDB versions update the first TIMESTAMP column of a table on their own.
+    -->
+    <changeSet id="letterwright-002-snapshots" author="letterwright">
+        <createTable tableName="${letterwright.table-prefix}snapshot">
+            <column name="id" type="varchar(36)">
+                <constraints primaryKey="true" primaryKeyName="${letterwright.table-prefix}pk_snapshot"/>
+            </column>
+            <column name="user_id" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference_type" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference_id" type="varchar(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="letterhead_id" type="varchar(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="letterhead_number" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="letter_template_id" type="varchar(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="letter_template_number" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state" type="varchar(16)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="data_context" type="clob"/>
+            <column name="expiry" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="${letterwright.table-prefix}snapshot"
+                baseColumnNames="letterhead_id, letterhead_number"
+                referencedTableName="${letterwright.table-prefix}letterhead_version"
+                referencedColumnNames="letterhead_id, number"
+                constraintName="${letterwright.table-prefix}fk_snapshot_letterhead_version"/>
+        <addForeignKeyConstraint baseTableName="${letterwright.table-prefix}snapshot"
+                baseColumnNames="letter_template_id, letter_template_number"
+                referencedTableName="${letterwright.table-prefix}letter_template_version"
+                referencedColumnNames="letter_template_id, number"
+                constraintName="${letterwright.table-prefix}fk_snapshot_letter_template_version"/>
+        <sql>
+            ALTER TABLE ${letterwright.table-prefix}snapshot ADD CONSTRAINT ${letterwright.table-prefix}ck_snapshot_state
+            CHECK ((state = 'OPEN' AND data_context IS NOT NULL) OR (state = 'CONSUMED' AND data_context IS NULL))
+        </sql>
+    </changeSet>
 </databaseChangeLog>

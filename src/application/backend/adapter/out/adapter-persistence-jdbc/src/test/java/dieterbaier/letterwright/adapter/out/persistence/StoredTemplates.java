@@ -12,8 +12,9 @@ final class StoredTemplates {
     private StoredTemplates() {
     }
 
+    /** Snapshots first: they refer to versions without cascade (ADR-028). */
     static void clear(Database db, TablePrefix prefix) {
-        for (String table : List.of("letter_template_version", "letter_template", "letterhead_version", "letterhead")) {
+        for (String table : List.of("snapshot", "letter_template_version", "letter_template", "letterhead_version", "letterhead")) {
             db.jdbc().sql("DELETE FROM " + prefix.value() + table).update();
         }
     }
