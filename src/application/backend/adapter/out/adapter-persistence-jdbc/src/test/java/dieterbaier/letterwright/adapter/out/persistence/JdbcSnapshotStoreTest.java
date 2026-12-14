@@ -65,6 +65,27 @@ class JdbcSnapshotStoreTest {
         assertThat(restored.state()).isEqualTo(new SnapshotState.Open(DATA));
     }
 
+    /**
+     * The host contract sets no maximum length for user ID and business reference and allows composite keys
+     * ({@code spi.BusinessReference}), so a value beyond the usual 255 characters must survive unchanged.
+     */
+    @ParameterizedTest
+    @MethodSource("dieterbaier.letterwright.adapter.out.persistence.Database#all")
+    void storesLongValuesOfTheHostWithoutLoss(Database db) {
+        JdbcSnapshotStore store = store(db);
+        String user = "u".repeat(256);
+        BusinessReference reference = new BusinessReference("T".repeat(256), "4711|" + "k".repeat(10_000) + "|ä🚗");
+        Snapshot longValues = Snapshot.create(SnapshotId.generate(), new UserId(user), reference, letterheadVersion,
+                templateVersion, DATA, NOW);
+
+        store.save(longValues);
+        Snapshot restored = store.load(longValues.id()).orElseThrow();
+
+        assertThat(restored.user().value()).hasSize(256).isEqualTo(user);
+        assertThat(restored.reference().type()).hasSize(256);
+        assertThat(restored.reference()).isEqualTo(reference);
+    }
+
     @ParameterizedTest
     @MethodSource("dieterbaier.letterwright.adapter.out.persistence.Database#all")
     void anUnknownIdHasNoSnapshot(Database db) {
