@@ -16,6 +16,9 @@ derived_from:
   uri: https://github.com/dieterbaier/letterwright/pull/150
 - type: conversation
   description: 'Decision of the owner on 2026-12-14 on #146: points in time as epoch milliseconds in every time column; losing parts below a millisecond and worse readability for a DBA are acceptable'
+- type: external
+  description: 'Owner review of PR #155 on 2026-12-14 (issue #146): values from the host are stored without a length limit, also for letters (#147)'
+  uri: https://github.com/dieterbaier/letterwright/pull/155
 tags:
 - decision
 - persistence
@@ -129,6 +132,21 @@ later time column, for example of letters (#147).
 * Parts finer than a millisecond are cut off when storing. A test documents
   this. The owner considers both this and the worse readability for a database
   administrator acceptable.
+
+==== Values from the host without a length limit (#146)
+
+From the owner's review of PR #155 on 2026-12-14, for snapshots (#146) and
+letters (#147).
+
+* The user ID and the type and ID of the business reference come from the
+  host. Its contract sets no maximum length and allows composite keys
+  (`spi.BusinessReference`), and the domain checks them only for not being
+  blank. The schema therefore stores them as `clob`, without a length limit:
+  with `varchar(255)` a valid value of 256 characters would fail on insert. A
+  test stores such values on both databases and reads them back unchanged.
+* A table that has to search or sort by these values, such as the overview of
+  letters for a reference (#147), cannot index a `clob` directly on MariaDB.
+  #147 settles how, without introducing a length limit on the host's values.
 
 [[adr-006-why-no-spring-data-repository]]
 ==== Why handwritten SQL and not a Spring Data repository
@@ -276,3 +294,5 @@ accepted this ADR on 2026-12-13 in the review of PR #150.
 
 On 2026-12-14 the owner decided with #146 to store points in time as epoch
 milliseconds in every time column.
+In the review of PR #155 on the same day he decided to store values from the
+host without a length limit, also for letters.
