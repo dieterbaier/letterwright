@@ -1,0 +1,27 @@
+package dieterbaier.letterwright.adapter.out.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+class SearchHashTest {
+
+    @Test
+    void isTheSha256OfThePartsWithTheirLengthInFront() {
+        // printf '8:Customer4:4711' | shasum -a 256
+        assertThat(SearchHash.of("Customer", "4711"))
+                .isEqualTo("27a789899571ca15425820ab1d6e42d76dc421d0a19a993162c8d465f05b2dcb");
+    }
+
+    @Test
+    void theSameCharactersSplitDifferentlyGiveAnotherHash() {
+        assertThat(SearchHash.of("ab", "c")).isNotEqualTo(SearchHash.of("a", "bc"));
+        assertThat(SearchHash.of("abc")).isNotEqualTo(SearchHash.of("ab", "c"));
+    }
+
+    @Test
+    void countsTheLengthInBytesSoThatUmlautsCannotShiftTheBoundary() {
+        assertThat(SearchHash.of("ä", "b")).isNotEqualTo(SearchHash.of("a", "̈b"));
+        assertThat(SearchHash.of("ä🚗")).hasSize(64).matches("[0-9a-f]{64}");
+    }
+}

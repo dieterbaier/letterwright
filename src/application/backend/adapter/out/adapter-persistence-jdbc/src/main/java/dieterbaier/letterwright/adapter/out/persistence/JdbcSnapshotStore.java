@@ -39,6 +39,7 @@ public final class JdbcSnapshotStore implements SnapshotStore {
     private final String select;
     private final String deleteIfOpen;
     private final String consumeIfOpen;
+    private final String existsLocked;
 
     public JdbcSnapshotStore(DataSource dataSource, TablePrefix prefix) {
         this.jdbc = JdbcClient.create(dataSource);
@@ -52,6 +53,7 @@ public final class JdbcSnapshotStore implements SnapshotStore {
         this.deleteIfOpen = "DELETE FROM " + table + " WHERE id = ? AND state = '" + OPEN + "'";
         this.consumeIfOpen = "UPDATE " + table + " SET state = '" + CONSUMED + "', data_context = NULL"
                 + " WHERE id = ? AND state = '" + OPEN + "'";
+        this.existsLocked = "SELECT 1 FROM " + table + " WHERE id = ? FOR UPDATE";
     }
 
     @Override
@@ -85,6 +87,14 @@ public final class JdbcSnapshotStore implements SnapshotStore {
      */
     boolean consumeIfOpen(SnapshotId id) {
         return jdbc.sql(consumeIfOpen).param(text(id)).update() == 1;
+    }
+
+    /**
+     * Whether the snapshot is stored, read with a lock. Meant for the letter repository after a consumption failed: a
+     * locking read sees the committed state even in a host transaction with an older read view.
+     */
+    boolean existsLocked(SnapshotId id) {
+        return jdbc.sql(existsLocked).param(text(id)).query(Integer.class).optional().isPresent();
     }
 
     private static Snapshot restore(SnapshotId id, ResultSet row) throws SQLException {

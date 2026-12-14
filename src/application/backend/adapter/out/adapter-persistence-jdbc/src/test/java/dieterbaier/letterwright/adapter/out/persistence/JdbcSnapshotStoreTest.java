@@ -1,6 +1,5 @@
 package dieterbaier.letterwright.adapter.out.persistence;
 
-import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -149,6 +148,18 @@ class JdbcSnapshotStoreTest {
 
     @ParameterizedTest
     @MethodSource("dieterbaier.letterwright.adapter.out.persistence.Database#all")
+    void existsLockedTellsWhetherTheSnapshotIsStoredWhateverItsState(Database db) {
+        JdbcSnapshotStore store = store(db);
+        store.save(open);
+
+        assertThat(store.existsLocked(open.id())).as("open").isTrue();
+        store.consumeIfOpen(open.id());
+        assertThat(store.existsLocked(open.id())).as("consumed").isTrue();
+        assertThat(store.existsLocked(SnapshotId.generate())).as("unknown").isFalse();
+    }
+
+    @ParameterizedTest
+    @MethodSource("dieterbaier.letterwright.adapter.out.persistence.Database#all")
     void deleteIfOpenDeletesAnOpenSnapshot(Database db) {
         JdbcSnapshotStore store = store(db);
         store.save(open);
@@ -190,13 +201,13 @@ class JdbcSnapshotStoreTest {
             Future<Boolean> saving = threads.submit(() -> save.execute(status -> {
                 boolean result = store.consumeIfOpen(open.id());
                 consumed.countDown();
-                await(commit);
+                Locks.await(commit);
                 return result;
             }));
             assertThat(consumed.await(30, SECONDS)).isTrue();
             Future<?> deleting = threads.submit(() -> store.deleteIfOpen(open.id()));
 
-            awaitLockWait(db, "DELETE FROM lw_snapshot");
+            Locks.awaitLockWait(db, "DELETE FROM lw_snapshot");
             assertThat(deleting).as("still blocked before the commit").isNotDone();
             commit.countDown();
 
@@ -248,35 +259,5 @@ class JdbcSnapshotStoreTest {
                 .param(id.value().toString())
                 .query(Integer.class)
                 .single() == 1;
-    }
-
-    /**
-     * Waits until the database reports a statement starting with {@code statement} as waiting for a lock: in
-     * {@code pg_stat_activity} on PostgreSQL, in {@code information_schema.innodb_trx} on MariaDB.
-     *
-     * <p>InnoDB serves {@code innodb_trx} from a cache that it refreshes only when it was last read more than 100 ms ago.
-     * Polling more often keeps the cache stale for good, so the interval is above that.
-     */
-    private static void awaitLockWait(Database db, String statement) throws InterruptedException {
-        String sql = switch (db.engine()) {
-            case "PostgreSQL" -> "SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE ?";
-            case "MariaDB" -> "SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'"
-                    + " AND trx_query LIKE ?";
-            default -> throw new IllegalArgumentException("No lock view for " + db.engine());
-        };
-        long deadline = System.nanoTime() + SECONDS.toNanos(30);
-        while (db.jdbc().sql(sql).param(statement + "%").query(Integer.class).single() == 0) {
-            assertThat(System.nanoTime()).as("%s reports the lock wait", db.engine()).isLessThan(deadline);
-            MILLISECONDS.sleep(200);
-        }
-    }
-
-    private static void await(CountDownLatch latch) {
-        try {
-            assertThat(latch.await(30, SECONDS)).isTrue();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        }
     }
 }

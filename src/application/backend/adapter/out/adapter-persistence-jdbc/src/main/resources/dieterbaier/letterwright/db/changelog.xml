@@ -146,4 +146,91 @@
             CHECK ((state = 'OPEN' AND data_context IS NOT NULL) OR (state = 'CONSUMED' AND data_context IS NULL))
         </sql>
     </changeSet>
+
+    <!--
+      Letters (ADR-007, ADR-021, ADR-025, ADR-026). Business reference and document key come from the host and are stored
+      as text without a length limit (ADR-006). A text column of any length cannot be indexed on every database, so each
+      searched value has a SHA-256 hash next to it: the index finds the rows by hash, and the query compares the full
+      value as well, so a collision can never match a wrong letter.
+      The snapshot ID is unique: at most one letter per snapshot, also if the conditional consumption were bypassed. It
+      has no foreign key, because an expired snapshot is deleted while its letter stays.
+      The foreign keys to both template versions have no cascade: a letter, also a logically deleted one, protects its
+      versions from the cleanup of ADR-028.
+    -->
+    <changeSet id="letterwright-003-letters" author="letterwright">
+        <createTable tableName="${letterwright.table-prefix}letter">
+            <column name="id" type="varchar(36)">
+                <constraints primaryKey="true" primaryKeyName="${letterwright.table-prefix}pk_letter"/>
+            </column>
+            <column name="snapshot_id" type="varchar(36)">
+                <constraints nullable="false" unique="true"
+                        uniqueConstraintName="${letterwright.table-prefix}uq_letter_snapshot"/>
+            </column>
+            <column name="reference_type" type="clob">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference_id" type="clob">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reference_hash" type="char(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="letterhead_id" type="varchar(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="letterhead_number" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="letter_template_id" type="varchar(36)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="letter_template_number" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="document_key" type="clob">
+                <constraints nullable="false"/>
+            </column>
+            <column name="document_key_hash" type="char(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pdf_checksum" type="char(64)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="pdf_size" type="int">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created" type="bigint">
+                <constraints nullable="false"/>
+            </column>
+            <column name="state" type="varchar(32)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deleted_at" type="bigint"/>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="${letterwright.table-prefix}letter"
+                baseColumnNames="letterhead_id, letterhead_number"
+                referencedTableName="${letterwright.table-prefix}letterhead_version"
+                referencedColumnNames="letterhead_id, number"
+                constraintName="${letterwright.table-prefix}fk_letter_letterhead_version"/>
+        <addForeignKeyConstraint baseTableName="${letterwright.table-prefix}letter"
+                baseColumnNames="letter_template_id, letter_template_number"
+                referencedTableName="${letterwright.table-prefix}letter_template_version"
+                referencedColumnNames="letter_template_id, number"
+                constraintName="${letterwright.table-prefix}fk_letter_letter_template_version"/>
+        <createIndex tableName="${letterwright.table-prefix}letter"
+                indexName="${letterwright.table-prefix}ix_letter_reference">
+            <column name="reference_hash"/>
+            <column name="state"/>
+            <column name="created"/>
+        </createIndex>
+        <createIndex tableName="${letterwright.table-prefix}letter"
+                indexName="${letterwright.table-prefix}ix_letter_document_key">
+            <column name="document_key_hash"/>
+        </createIndex>
+        <sql>
+            ALTER TABLE ${letterwright.table-prefix}letter ADD CONSTRAINT ${letterwright.table-prefix}ck_letter_state
+            CHECK ((state = 'VISIBLE' AND deleted_at IS NULL)
+                OR (state = 'LOGICALLY_DELETED' AND deleted_at IS NOT NULL))
+        </sql>
+    </changeSet>
 </databaseChangeLog>
