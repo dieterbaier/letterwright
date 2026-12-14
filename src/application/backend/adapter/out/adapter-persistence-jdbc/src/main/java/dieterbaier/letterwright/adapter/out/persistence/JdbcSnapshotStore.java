@@ -27,7 +27,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * statement waits for a concurrent one on the same row and then evaluates its condition against the committed result,
  * on PostgreSQL as on MariaDB; a check read beforehand could not see a consumption that commits in between.
  *
- * <p>The expiry is stored in epoch milliseconds, so a finer part of it is cut off; see the changelog for why.
+ * <p>The expiry is stored in epoch milliseconds, so a finer part of it is cut off (ADR-006).
  */
 public final class JdbcSnapshotStore implements SnapshotStore {
 
