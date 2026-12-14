@@ -24,7 +24,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -174,6 +173,9 @@ class JdbcSnapshotStoreTest {
     /**
      * A save consumes the snapshot and holds its transaction open; the deletion waits for its lock and then sees the
      * committed consumption. A check read before the deletion would still have seen an open snapshot.
+     *
+     * <p>The database itself reports that the deletion waits for a lock, before the save commits. Without that proof the
+     * deletion could start only after the commit, and an implementation that reads and deletes separately would pass.
      */
     @ParameterizedTest
     @MethodSource("dieterbaier.letterwright.adapter.out.persistence.Database#all")
@@ -194,8 +196,8 @@ class JdbcSnapshotStoreTest {
             assertThat(consumed.await(30, SECONDS)).isTrue();
             Future<?> deleting = threads.submit(() -> store.deleteIfOpen(open.id()));
 
-            assertThatThrownBy(() -> deleting.get(500, MILLISECONDS)).as("waits for the lock")
-                    .isInstanceOf(TimeoutException.class);
+            awaitLockWait(db, "DELETE FROM lw_snapshot");
+            assertThat(deleting).as("still blocked before the commit").isNotDone();
             commit.countDown();
 
             assertThat(saving.get(30, SECONDS)).isTrue();
@@ -246,6 +248,24 @@ class JdbcSnapshotStoreTest {
                 .param(id.value().toString())
                 .query(Integer.class)
                 .single() == 1;
+    }
+
+    /**
+     * Waits until the database reports a statement starting with {@code statement} as waiting for a lock: in
+     * {@code pg_stat_activity} on PostgreSQL, in {@code information_schema.innodb_trx} on MariaDB.
+     */
+    private static void awaitLockWait(Database db, String statement) throws InterruptedException {
+        String sql = switch (db.engine()) {
+            case "PostgreSQL" -> "SELECT COUNT(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE ?";
+            case "MariaDB" -> "SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT'"
+                    + " AND trx_query LIKE ?";
+            default -> throw new IllegalArgumentException("No lock view for " + db.engine());
+        };
+        long deadline = System.nanoTime() + SECONDS.toNanos(30);
+        while (db.jdbc().sql(sql).param(statement + "%").query(Integer.class).single() == 0) {
+            assertThat(System.nanoTime()).as("%s reports the lock wait", db.engine()).isLessThan(deadline);
+            MILLISECONDS.sleep(20);
+        }
     }
 
     private static void await(CountDownLatch latch) {
