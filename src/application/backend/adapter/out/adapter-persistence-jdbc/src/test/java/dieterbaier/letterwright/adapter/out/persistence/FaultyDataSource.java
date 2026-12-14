@@ -13,14 +13,15 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A data source whose n-th statement starting with a given SQL text fails, to check what a failure in the middle of a
- * replacement leaves behind. All other statements reach the database.
+ * replacement leaves behind, or that a failed query is reported and not taken as an answer. All other statements reach
+ * the database.
  */
 final class FaultyDataSource {
 
     enum Fault {
-        /** The driver reports an error. */
+        /** The driver reports an error, for an update as for a query. */
         THROWS,
-        /** The statement runs nowhere and reports that it matched no row. */
+        /** The update runs nowhere and reports that it matched no row. */
         MATCHES_NO_ROW
     }
 
@@ -50,13 +51,11 @@ final class FaultyDataSource {
 
     private static PreparedStatement failingStatement(PreparedStatement target, Fault fault) {
         return proxy(PreparedStatement.class, target, (method, args) -> {
-            if (!method.getName().equals("executeUpdate")) {
-                return invoke(target, method, args);
-            }
-            if (fault == Fault.THROWS) {
+            boolean update = method.getName().equals("executeUpdate");
+            if (fault == Fault.THROWS && (update || method.getName().equals("executeQuery"))) {
                 throw new SQLException("Injected failure");
             }
-            return 0;
+            return update ? 0 : invoke(target, method, args);
         });
     }
 
