@@ -253,6 +253,9 @@ class JdbcSnapshotStoreTest {
     /**
      * Waits until the database reports a statement starting with {@code statement} as waiting for a lock: in
      * {@code pg_stat_activity} on PostgreSQL, in {@code information_schema.innodb_trx} on MariaDB.
+     *
+     * <p>InnoDB serves {@code innodb_trx} from a cache that it refreshes only when it was last read more than 100 ms ago.
+     * Polling more often keeps the cache stale for good, so the interval is above that.
      */
     private static void awaitLockWait(Database db, String statement) throws InterruptedException {
         String sql = switch (db.engine()) {
@@ -264,7 +267,7 @@ class JdbcSnapshotStoreTest {
         long deadline = System.nanoTime() + SECONDS.toNanos(30);
         while (db.jdbc().sql(sql).param(statement + "%").query(Integer.class).single() == 0) {
             assertThat(System.nanoTime()).as("%s reports the lock wait", db.engine()).isLessThan(deadline);
-            MILLISECONDS.sleep(20);
+            MILLISECONDS.sleep(200);
         }
     }
 
