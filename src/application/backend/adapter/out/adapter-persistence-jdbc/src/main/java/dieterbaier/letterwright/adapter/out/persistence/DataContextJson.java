@@ -6,9 +6,9 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Stores a data context as JSON text in a CLOB, which every database supports (ADR-006). Today it holds the sample data
- * of a template version, which must stay traceable after publishing (ADR-022); snapshots and letters can reuse it
- * (#146, #147).
+ * Stores a data context as JSON text in a CLOB, which every database supports (ADR-006). It holds the sample data of a
+ * template version, which must stay traceable after publishing (ADR-022), and the data context of an open snapshot
+ * (#146); letters can reuse it (#147).
  *
  * <p>A data context is a tree of any depth, not a fixed set of columns. It holds only texts, lists and maps with text
  * keys; JSON represents exactly these without loss, and the domain checks them again when it restores them.
