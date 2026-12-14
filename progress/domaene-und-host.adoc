@@ -13,9 +13,11 @@ Größe und Prüfsumme vor der Auslieferung). Der Kern kennt die Ausgänge der
 Ablage (#90), prüft Größe und Prüfsumme beim Lesen mit dem Werttyp `Pdf` (#98)
 und speichert über die SPI `DocumentStorage` im DMS des Hosts (#91). Die Java-API
 beantwortet, ob ein Schreiben auf ein PDF verweist (#100). Die Persistenz (#6)
-ist in #145 bis #149 geschnitten; die Grundlage mit Liquibase, Spring JDBC und
-dem `TemplateRepository` ist gemergt (#145, ADR-006 angenommen). Offen sind #146
-bis #149, danach #92 und #93, außerdem der schmale BOM-Export (#32).
+ist in #145 bis #149 und #154 geschnitten. Gemergt sind die Grundlage mit
+Liquibase, Spring JDBC und dem `TemplateRepository` (#145, ADR-006 angenommen)
+und der `SnapshotStore` (#146). Das `LetterRepository` (#147) liegt als PR #157
+im Review. Offen sind #148, #149 und #154, danach #92 und #93, außerdem der
+schmale BOM-Export (#32).
 
 == The plan
 
@@ -33,8 +35,10 @@ Datenbanktests der Abfrage gehören zu #6. Reihenfolge: #100, dann #6, dann #92
 und #93, die die Persistenz brauchen. #6 wurde am 2026-12-13 in fünf Slices
 geschnitten, in Abhängigkeitsreihenfolge: #145 Grundlage und
 `TemplateRepository`, #146 `SnapshotStore`, #147 `LetterRepository`, #148
-`DocumentStore` in der Datenbank, #149 Verdrahtung im Starter. #6 liefert, was #10 für Bean, Commit und
-Rollback der Java-API braucht.
+`DocumentStore` in der Datenbank, #149 Verdrahtung im Starter. Am 2026-12-14
+kam #154 dazu: abgelaufene Snapshots per Job im Starter löschen, mit
+konfigurierbarem Intervall; es braucht #149. #6 liefert, was #10 für Bean,
+Commit und Rollback der Java-API braucht.
 
 [options="checklist"]
 * [x] Fachmodell mit DDD-Rollen und Selbstvalidierung (PR #57, ADR-018): #51
@@ -59,11 +63,12 @@ Rollback der Java-API braucht.
 * [x] p95 im Glossar, Messumfang in QS-012; QS-012 und Glossar angenommen (PR #108, #109): #107
 * [x] Abfrage für verwaiste PDFs in der Java-API (PR #144): #100
 * [x] Persistenzgrundlage mit Liquibase und Spring JDBC, `TemplateRepository`, ADR-006 angenommen (PR #150): #145
-* [ ] Kein Abhängigkeitszyklus zwischen Host, SPI und API (Q-ARCH-006, PR #152 offen): #151
-* [ ] `SnapshotStore` mit Zustand und Ablauf: #146
-* [ ] `LetterRepository` mit atomarem Speichern, Abfragen und den Datenbanktests von `refersTo` aus #100: #147
+* [x] Kein Abhängigkeitszyklus zwischen Host, SPI und API (Q-ARCH-006, PR #152): #151
+* [x] `SnapshotStore` mit Zustand und Ablauf; Zeitpunkte als Epoch-Millisekunden, Werte vom Host ohne Längengrenze (PR #155, ADR-006): #146
+* [ ] `LetterRepository` mit atomarem Speichern, Abfragen und den Datenbanktests von `refersTo` aus #100 (PR #157 im Review): #147
 * [ ] `DocumentStore` in der Datenbank über Streams, Rückfall ohne `DocumentStorage`: #148
 * [ ] Persistenz im Starter verdrahten, ohne die JPA des Hosts zu berühren: #149
+* [ ] Abgelaufene Snapshots per Job im Starter löschen, Intervall konfigurierbar (braucht #149): #154
 * [ ] Fehlende PDFs markieren, ausblenden und in der Admin-Ansicht bereinigen: #92 (braucht #6)
 * [ ] Löschen im DMS und Rollback der Datenbank nachweisen: #93 (braucht #6 und die Markierung aus #92)
 * [ ] Spring-Boot-BOM schmal exportieren: #32
@@ -73,13 +78,18 @@ Rollback der Java-API braucht.
 Die Anwendungsfälle liegen in `usecases-in` und `usecases-service`, je mit
 Gherkin-Spezifikation unter `features/letters/` bzw. `features/templates/` und
 einer gleichnamigen Testklasse als Brücke. Getestet wird gegen Attrappen der
-Ports. Ende-zu-Ende läuft noch nichts: der Rest der Persistenz (#146 bis
+Ports. Ende-zu-Ende läuft noch nichts: der Rest der Persistenz (#147 bis
 #149), Rendering mit Konformitätsprüfung (#7) sowie REST und Verdrahtung im
 Starter (#10) fehlen.
 
 `adapter-persistence-jdbc` speichert Briefpapiere und Standardschreiben mit
 ihren Versionen über `JdbcClient` und Liquibase (Tabellenpräfix
-`letterwright.table-prefix`, Default `lw_`). `replace` liest mit
+`letterwright.table-prefix`, Default `lw_`). Seit #146 auch Snapshots: Nur ein
+offener hält seinen Datenkontext, `deleteIfOpen` und `consumeIfOpen` prüfen den
+Zustand in derselben Anweisung. Zeitpunkte sind Epoch-Millisekunden, Werte vom
+Host `clob` ohne Längengrenze (ADR-006). Gesucht wird über einen indexierten
+SHA-256-Hash plus Vergleich des vollen Werts; so macht es PR #157 für Bezug und
+Dokumentschlüssel der Schreiben. `replace` liest mit
 `FOR UPDATE`, vergleicht den ganzen Zustand und schreibt nur geänderte
 Versionen, nie ein Löschen (ADR-028). Getestet wird gegen PostgreSQL und
 MariaDB mit Testcontainers. Warum es kein Spring-Data-Repository ist, steht in
@@ -120,6 +130,9 @@ QS-014, Verdrahtung der Anwendungsfälle).
 * #9: Wie die Bezugstypen eines Hosts zur Auswahl kommen, ohne neue
   verpflichtende Host-Schnittstelle (QS-007).
 * Dateiname: zurückgestellt, drei Varianten in Q-ARCH-004.
+* ADR-007 sagt, der Snapshot speichere nur den Hash des Datenkontexts; Fachmodell,
+  ADR-021 und Schema halten den ganzen Kontext. Korrektur braucht die Freigabe
+  des Owners: #156.
 
 == Checks
 

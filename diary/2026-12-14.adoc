@@ -1,0 +1,113 @@
+= Projekttagebuch 2026-12-14
+
+Thema `domaene-und-host`, Epic #6. Rekonstruiert aus
+`git log 11b7e87..321e75a` auf `main`, `origin/issue_147`, den PRs #152, #155
+und #157 mit Reviews und Kommentaren und den Issues #11, #146, #147, #151, #154
+und #156.
+
+== Was geschah
+
+* **#151 integriert** (PR #152, Rebase). Es gab keine Kommentare, die CI war
+  grün. Q-ARCH-006 ist damit auf `main`.
+* **Implementierungshandbuch:** Die Idee des Owners ist als Kommentar an #11
+  festgehalten. Die SPI-Beispiele aus `host-contract-test` sollen per
+  `include::…[tag=…]` in die Integrationsanleitung, getaggt werden nur
+  Ausschnitte, die als Muster taugen.
+* **`SnapshotStore` auf JDBC** (#146, PR #155, 7 Commits, Rebase):
+** Tabelle `lw_snapshot`. Ein Check-Constraint lässt nur „offen mit Kontext“
+   oder „verbraucht ohne Kontext“ zu. Fremdschlüssel ohne Cascade zeigen auf
+   beide Versionen.
+** `deleteIfOpen` und das paketinterne `consumeIfOpen` prüfen den Zustand in
+   derselben Anweisung wie die Änderung.
+** Review P1: `varchar(255)` lehnte gültige Werte vom Host ab. Sie sind jetzt
+   `clob`, mit Roundtrip-Test über 10.000 Zeichen.
+** Review P2: Der Nebenläufigkeitstest weist den Lock-Wait jetzt in der
+   Datenbank selbst nach, vor dem Commit. Danach scheiterte er in CI auf
+   MariaDB, siehe „Gelernt“.
+** Zwei Convergence Checks. Der erste meldete auf `95dc30f` „Blocked
+   (pending)“ wegen der fehlenden Owner-Freigabe. Der zweite lief unabhängig in
+   einer frischen Session auf `f7b2e23` und meldete „Converged“.
+* **#154 angelegt** als Sub-Issue von #6: abgelaufene Snapshots per Job im
+  Starter löschen.
+* **#156 angelegt:** ADR-007 sagt, der Snapshot speichere nur den Hash des
+  Datenkontexts. Fachmodell, ADR-021 und Schema halten den ganzen Kontext. Der
+  Widerspruch bestand schon vor #146 und fiel in der unabhängigen Prüfung auf.
+* **`LetterRepository` auf JDBC** (#147, PR #157, offen, CI lief beim
+  Clock-out noch):
+** `save` verbraucht den Snapshot und legt das Schreiben in einer Transaktion
+   an. Was danach gemeldet wird, liest es mit `FOR UPDATE`.
+** Die Snapshot-ID ist eindeutig, aber ohne Fremdschlüssel.
+** Bezug und Dokumentschlüssel werden über einen indexierten SHA-256-Hash
+   gesucht und zusätzlich voll verglichen.
+** `visibleFor` holt Seite und Gesamtzahl aus einer Abfrage
+   (`COUNT(*) OVER ()`).
+** Die Datenbanktests aus #100 und der Fall `REPEATABLE READ` aus dem Review
+   von #144 sind enthalten.
+
+== Entscheidungen des Owners
+
+* Zeitpunkte als Epoch-Millisekunden in allen Zeitspalten. Der Verlust unter
+  einer Millisekunde und die schlechtere Lesbarkeit für einen DBA sind
+  vertretbar (ADR-006).
+* Werte vom Host ohne eigene Längengrenze von letterwright. Den Vorschlag
+  machte ein KI-gestütztes Review, der Owner hat ihn persönlich bestätigt
+  (ADR-006).
+* Der Dokumentschlüssel folgt derselben Regel und wird über einen
+  indexierten Hash gefunden. Das löst die Nacharbeit „the length of the key
+  needs a limit“ in ADR-025 ab (Kommentar in #147).
+* Abgelaufene Snapshots löscht `deleteExpired(now)` mit einem Job im Starter.
+  Das Intervall ist konfigurierbar, nicht fest eine Minute, und es wird ein
+  eigener Slice (#154).
+
+== Gelernt
+
+* **InnoDB füllt `information_schema.innodb_trx` aus einem Cache.** Er wird nur
+  neu gefüllt, wenn er seit über 100 ms nicht gelesen wurde. Wer häufiger
+  fragt, hält ihn dauerhaft veraltet. Ein Test, der alle 20 ms nach einem
+  Lock-Wait fragte, scheiterte deshalb nur dann, wenn die erste Abfrage vor dem
+  Warten kam. Lokal ließ sich das mit einem verzögerten Löschen nachstellen,
+  mit 200 ms ist es behoben.
+* **Ein Timeout auf dem Future beweist kein Warten auf eine Sperre.** Erst der
+  Blick in `pg_stat_activity` oder `innodb_trx` vor dem Commit macht den Test
+  aussagekräftig. Die Gegenprobe mit getrenntem Lesen und Löschen scheitert
+  dann.
+* **MariaDB liest in einer Host-Transaktion mit älterer Sicht ohne Sperre am
+  Commit vorbei.** Ohne `FOR UPDATE` nach dem fehlgeschlagenen Verbrauch meldet
+  `save` auf MariaDB „Schreiben entfernt“ statt des vorhandenen Schreibens.
+  PostgreSQL bleibt mit READ COMMITTED grün. Das zeigte die Gegenprobe in #147.
+* **Feste Testdaten in einer geteilten Datenbank stören sich.** Feste
+  Dokumentschlüssel wie `dms/4711/1` ließen `refersTo` in einem anderen Test
+  `true` liefern. Jeder Test braucht eigene Schlüssel.
+* **Die Review-Kommentare unter dem Konto des Owners können KI-Empfehlungen
+  sein.** Eine Entscheidung wird dem Owner erst nach seiner persönlichen
+  Bestätigung zugeschrieben.
+* **Der SSH-Agent verweigerte zweimal das Signieren.** Gelesen werden kann über
+  HTTPS. Für einen Push muss der Owner den Agenten entsperren.
+
+== Offen
+
+* PR #157 (#147) wartet auf CI und Review. Den Review-Stand prüfe ich am
+  2026-12-15.
+* Danach #148, #149, #154, dann #92 und #93.
+* #156 (ADR-007) braucht die Freigabe des Owners.
+
+== Gelesen
+
+* Toolkit-Skills: `clock-in`, `implement-issue-workflow`, `convergence-check`,
+  `commit-message` (Abschnitte), `clock-out`. Projekt-Skill `code-stil`.
+  Privat: `daily-clock-in` (delegiert, Abschnitte).
+* Projekt: `AGENTS.md`, `progress/domaene-und-host.adoc`,
+  `diary/2026-12-13.adoc`, ADR-006, ADR-007, ADR-021, ADR-025, ADR-028,
+  Kapitel 5, `features/letters/` (grep), `changelog.xml`,
+  `JdbcTemplateRepository`, `DataContextJson`, `TablePrefix`, die Testklassen
+  des Adapters, die Fachmodelltypen `Snapshot`, `Letter` und
+  `LetterFromSnapshot` sowie die Wertobjekte und die Ports `SnapshotStore`,
+  `LetterRepository` und `SaveOutcome`. Dazu die Beispielklassen in
+  `host-contract-test` und `spi.DocumentKey`.
+* GitHub: Issues #6, #11, #46, #100, #145 bis #149 und #151 (mit
+  Kommentaren); PRs #152, #155 (Reviews, Kommentare, Checks, Artefakt
+  `backend-berichte-java21` von Lauf 49317852947) und #157 (Checks);
+  `gh pr list`, `gh issue list`.
+* Branch-Sweep beim Clock-in und beim Clock-out. Beim Clock-in brach der erste
+  Lauf in zsh ab, weil zsh Variablen nicht wortweise trennt. Der zweite Lauf
+  in bash ergab `SWEEP: CLEAR`.
