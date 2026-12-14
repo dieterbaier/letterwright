@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "context": {
-    "commit": "582cb99d97d7cc1aa037709a319a572e2879cecd",
-    "runId": "49149201470",
-    "date": "2026-12-13T18:50:16.419Z",
+    "commit": "570713eedd8d0deab8eb1672c29c2c9309f1c2bd",
+    "runId": "49245429101",
+    "date": "2026-12-14T08:35:55.817Z",
     "runnerImage": "ubuntu26 20261129.15.1",
-    "cpuModel": "Intel(R) Xeon(R) 6975P-C",
+    "cpuModel": "INTEL(R) XEON(R) PLATINUM 8573C",
     "key": {
       "harness": "@letterwright/resource-measurement@0.1.0",
       "resultSchema": 1,
