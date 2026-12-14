@@ -11,8 +11,11 @@ abgeschlossen. Die Ablage der PDFs im DMS des Hosts ist entschieden: ADR-025
 fehlender PDFs, verwaiste PDFs) und ADR-026 (Streams in der SPI, Prüfung von
 Größe und Prüfsumme vor der Auslieferung). Der Kern kennt die Ausgänge der
 Ablage (#90), prüft Größe und Prüfsumme beim Lesen mit dem Werttyp `Pdf` (#98)
-und speichert über die SPI `DocumentStorage` im DMS des Hosts (#91). Offen unter
-#60 sind #100, #92 und #93, außerdem der schmale BOM-Export (#32).
+und speichert über die SPI `DocumentStorage` im DMS des Hosts (#91). Die Java-API
+beantwortet, ob ein Schreiben auf ein PDF verweist (#100). Die Persistenz (#6)
+ist in #145 bis #149 geschnitten; die Grundlage mit Liquibase, Spring JDBC und
+dem `TemplateRepository` ist gemergt (#145, ADR-006 angenommen). Offen sind #146
+bis #149, danach #92 und #93, außerdem der schmale BOM-Export (#32).
 
 == The plan
 
@@ -27,7 +30,10 @@ bestimmt: Schlüssel als opaker Text, Spalten für Markierung und Größe des PD
 Datenbankablage über Streams. #91 wurde am 2026-12-03 geschnitten: Die
 Abfrage für verwaiste PDFs ist #100, der Datenbankspeicher als Rückfall und die
 Datenbanktests der Abfrage gehören zu #6. Reihenfolge: #100, dann #6, dann #92
-und #93, die die Persistenz brauchen. #6 liefert, was #10 für Bean, Commit und
+und #93, die die Persistenz brauchen. #6 wurde am 2026-12-13 in fünf Slices
+geschnitten, in Abhängigkeitsreihenfolge: #145 Grundlage und
+`TemplateRepository`, #146 `SnapshotStore`, #147 `LetterRepository`, #148
+`DocumentStore` in der Datenbank, #149 Verdrahtung im Starter. #6 liefert, was #10 für Bean, Commit und
 Rollback der Java-API braucht.
 
 [options="checklist"]
@@ -51,8 +57,13 @@ Rollback der Java-API braucht.
 * [x] SPI `DocumentStorage` mit Streams, `HostDocumentStore` in `adapter-host`, Auswahl im Starter (PR #101): #91
 * [x] Fachmodell als Schaubild in Kapitel 8: Aggregate und Zustände (PR #104, angenommen mit #105 und #106): #103
 * [x] p95 im Glossar, Messumfang in QS-012; QS-012 und Glossar angenommen (PR #108, #109): #107
-* [ ] Abfrage für verwaiste PDFs in der Java-API: #100
-* [ ] Datenbankspeicher als Rückfall ohne `DocumentStorage`, Datenbanktests der Abfrage aus #100: #6
+* [x] Abfrage für verwaiste PDFs in der Java-API (PR #144): #100
+* [x] Persistenzgrundlage mit Liquibase und Spring JDBC, `TemplateRepository`, ADR-006 angenommen (PR #150): #145
+* [ ] Kein Abhängigkeitszyklus zwischen Host, SPI und API (Q-ARCH-006, PR #152 offen): #151
+* [ ] `SnapshotStore` mit Zustand und Ablauf: #146
+* [ ] `LetterRepository` mit atomarem Speichern, Abfragen und den Datenbanktests von `refersTo` aus #100: #147
+* [ ] `DocumentStore` in der Datenbank über Streams, Rückfall ohne `DocumentStorage`: #148
+* [ ] Persistenz im Starter verdrahten, ohne die JPA des Hosts zu berühren: #149
 * [ ] Fehlende PDFs markieren, ausblenden und in der Admin-Ansicht bereinigen: #92 (braucht #6)
 * [ ] Löschen im DMS und Rollback der Datenbank nachweisen: #93 (braucht #6 und die Markierung aus #92)
 * [ ] Spring-Boot-BOM schmal exportieren: #32
@@ -62,8 +73,17 @@ Rollback der Java-API braucht.
 Die Anwendungsfälle liegen in `usecases-in` und `usecases-service`, je mit
 Gherkin-Spezifikation unter `features/letters/` bzw. `features/templates/` und
 einer gleichnamigen Testklasse als Brücke. Getestet wird gegen Attrappen der
-Ports. Ende-zu-Ende läuft noch nichts: Persistenz (#6), Rendering mit
-Konformitätsprüfung (#7) sowie REST und Verdrahtung im Starter (#10) fehlen.
+Ports. Ende-zu-Ende läuft noch nichts: der Rest der Persistenz (#146 bis
+#149), Rendering mit Konformitätsprüfung (#7) sowie REST und Verdrahtung im
+Starter (#10) fehlen.
+
+`adapter-persistence-jdbc` speichert Briefpapiere und Standardschreiben mit
+ihren Versionen über `JdbcClient` und Liquibase (Tabellenpräfix
+`letterwright.table-prefix`, Default `lw_`). `replace` liest mit
+`FOR UPDATE`, vergleicht den ganzen Zustand und schreibt nur geänderte
+Versionen, nie ein Löschen (ADR-028). Getestet wird gegen PostgreSQL und
+MariaDB mit Testcontainers. Warum es kein Spring-Data-Repository ist, steht in
+ADR-006.
 
 Der Port `DocumentStore` liefert beim Laden „gefunden“ oder „fehlt“ und beim
 Entfernen „entfernt“, „nicht entfernt“ mit Grund oder „fehlt“. Der Download hat
@@ -81,9 +101,11 @@ Ohne `DocumentStorage` gibt es bis #6 keinen `DocumentStore`.
 Der Kern protokolliert über die SLF4J-API, den Provider bringt der Host. Eine
 Warnung nennt keine Daten, die vom Host kommen (Grund, Exception-Message).
 
-Was die Adapter einlösen müssen, steht als Kommentar in den Issues: #6
-(Schema mit Schlüssel als Text, Markierung, Größe, Streams, Datenbankspeicher
-als Rückfall, Datenbanktests der Abfrage aus #100), #10 (Bean der Java-API,
+Was die Adapter einlösen müssen, steht als Kommentar in den Issues: #6 und
+seine Slices (Schema mit Schlüssel als Text, Markierung, Größe, Streams,
+Datenbankspeicher als Rückfall, Datenbanktests der Abfrage aus #100), #8
+(Anlegen von Vorlagen, aus der Review von #145 zurückgestellt), #10 (Bean der
+Java-API, Host-Kontexttest auch auf einen Bean-Zyklus,
 Rollback bei Ablehnung, `Repr-Digest` beim Download, Messung nach QS-012 und
 QS-014, Verdrahtung der Anwendungsfälle).
 
@@ -98,7 +120,6 @@ QS-014, Verdrahtung der Anwendungsfälle).
 * #9: Wie die Bezugstypen eines Hosts zur Auswahl kommen, ohne neue
   verpflichtende Host-Schnittstelle (QS-007).
 * Dateiname: zurückgestellt, drei Varianten in Q-ARCH-004.
-* #6 nennt als Default-Tabellenpräfix noch `ssw_`; beim Start von #6 festlegen.
 
 == Checks
 

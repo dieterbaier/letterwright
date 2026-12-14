@@ -1,0 +1,38 @@
+= Projekttagebuch 2026-12-11
+
+Thema `domaene-und-host`, Epic #5, unter #60. Rekonstruiert aus
+`git log 0f1dad8..64899b4` auf `main`, PR #144 mit Review und Kommentar und
+Issue #100.
+
+== Was geschah
+
+* **Clock-in:** Arbeitsstand sauber, nächster Schritt laut Fortschrittsdatei
+  #100.
+* **Verweis auf ein PDF prüfen** (#100, PR #144): Der Port
+  `LetterRepository.refersTo(DocumentReference)` sagt, ob ein gespeichertes
+  Schreiben auf das PDF verweist, auch ein logisch gelöschtes. Der
+  Anwendungsfall `CheckDocumentReference` ist eine Systemabfrage ohne
+  `Permissions`. Die Java-API `CheckDocumentReference.isReferenced(String)`
+  tritt der Transaktion des Hosts bei (`REQUIRED`). Ein leerer Schlüssel
+  markiert die Host-Transaktion zum Rollback, und eine fehlende Antwort wird
+  nie zu „nicht referenziert“. Dazu kommen zwei Gherkin-Spezifikationen mit
+  Brückentests.
+* **Review:** Eine Entfernung braucht einen frischen Lesestand (`64899b4`).
+  Die Implementierung mit JDBC und ihre Datenbanktests gehören zu #6.
+
+== Gelernt
+
+* **Eine Abfrage, deren `false` zum Löschen führt, darf bei einem Fehler nie
+  `false` liefern.** Das Auspacken der Antwort schlägt fehl, statt sie mit
+  `Boolean.TRUE` zu vergleichen.
+
+== Offen
+
+* Die Datenbanktests von `refersTo` gehören zu #6. Beim Schnitt am 2026-12-13
+  sind sie #147 zugeordnet.
+
+== Gelesen
+
+* Rekonstruiert am 2026-12-14 aus `git log` auf `main` und `gh pr view 144`.
+  Was die Sitzung am 2026-12-11 sonst gelesen hat, ist nicht mehr
+  nachprüfbar und steht deshalb nicht hier.

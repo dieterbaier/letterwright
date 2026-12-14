@@ -1,0 +1,83 @@
+= Projekttagebuch 2026-12-13
+
+Thema `domaene-und-host`, Epic #6. Rekonstruiert aus
+`git log 64899b4..582cb99` auf `main`, PR #150 mit drei Reviews und zwei
+Kommentaren, PR #152 und den Issues #6, #8, #10 und #145 bis #151.
+
+== Was geschah
+
+* **#6 geschnitten** in fünf Sub-Issues, in Abhängigkeitsreihenfolge: #145
+  Grundlage und `TemplateRepository`, #146 `SnapshotStore`, #147
+  `LetterRepository`, #148 `DocumentStore` in der Datenbank, #149 Verdrahtung
+  im Starter.
+* **Persistenzgrundlage** (#145, PR #150, 12 Commits):
+** Das Modul `adapter-persistence-jdbc` arbeitet mit Liquibase und Spring
+   `JdbcClient`. Das Tabellenpräfix kommt aus `letterwright.table-prefix`
+   (Default `lw_`).
+** `replace` liest mit `FOR UPDATE`, vergleicht den ganzen gespeicherten
+   Zustand und schreibt nur geänderte Versionen. Ein `UPDATE`, das nicht
+   genau eine Zeile trifft, bricht ab. Ein `changed` einer anderen Vorlage
+   oder ohne eine geladene Version wird vor jedem Datenbankzugriff abgelehnt.
+** Die Tests laufen gegen PostgreSQL 17 und MariaDB 11.4. Die Fehlerfälle
+   prüft eine `FaultyDataSource`, die eine bestimmte Anweisung scheitern
+   lässt.
+** Die ArchUnit-Regel verbietet nur JPA, nicht Spring Data JDBC.
+** ADR-006 ist angenommen. Es hat jetzt einen Abschnitt, warum es kein
+   Spring-Data-Repository gibt; der Owner hat ihn abgeschwächt, auf die
+   Spring-Data-Doku 4.1 verlinkt und die Anker geprüft. Q-ARCH-001 ist
+   beantwortet, Q-ARCH-005 eingegrenzt.
+** `SampleDataJson` heißt jetzt `DataContextJson`, die SQL-Texte entstehen
+   einmal im Konstruktor, und der Versionsvergleich ist linear.
+** Zwei Review-Runden des Owners. Der Convergence Check beider Seiten auf
+   `5972dd4` ergab „Converged“. Gemergt per Rebase.
+* **Anlegen von Vorlagen** fehlt im Port. Aus der Review zurückgestellt nach
+  #8 (Kommentar dort).
+* **Frage des Owners:** Ist es ein Abhängigkeitszyklus, wenn der Host SPI und
+  API nutzt? Nein: Im Quellcode zeigt die Abhängigkeit immer vom Host zur
+  Bibliothek. Zur Laufzeit kann der Host aber einen Bean-Zyklus oder einen
+  Wiedereintritt in dieselbe Transaktion bauen. Festgehalten in #151 und
+  PR #152 (Q-ARCH-006, Hinweis in `spi/package-info.java`, kurz nach
+  Mitternacht geöffnet); der Host-Kontexttest prüft das mit #10 (Kommentar
+  dort).
+* Die Beschreibung von Epic #6 ist angeglichen: Präfix `lw_`, Q-ARCH-001
+  beantwortet.
+
+== Entscheidungen des Owners
+
+* Kein Spring-Data-Repository: Die Lösch-und-Neu-Semantik von Spring Data JDBC
+  verträgt sich nicht mit den restriktiven Fremdschlüsseln aus ADR-028, und
+  der Umweg über `@ReadOnlyProperty` und eigene Fragmente lohnt derzeit nicht.
+  Die Aussage gilt für unsere Konstellation, nicht allgemein.
+* Umbenennung und einmal gebaute SQL-Texte noch im selben PR. Die Erklärung
+  bleibt in ADR-006, weil die Frage wiederkommen wird.
+
+== Gelernt
+
+* **Ein sperrendes Lesen sieht den committeten Stand, ein einfaches den
+  Snapshot.** In einer älteren Host-Transaktion hätte ein Vergleich ohne
+  `FOR UPDATE` eine parallele Änderung überschrieben.
+* **Links auf fremde Doku gegen das ausgelieferte HTML prüfen.** Die Anker in
+  der Spring-Data-Doku waren auch im Review-Vorschlag falsch.
+* **Ohne SSH-Agent lässt sich lesend über HTTPS holen**, ohne die
+  Git-Konfiguration zu ändern.
+* **Maven Central antwortet in der CI gelegentlich mit 429.** Ein erneuter
+  Lauf der gescheiterten Jobs genügt.
+
+== Offen
+
+* PR #152 (#151) wartet auf Review.
+* Nächster Schritt: #146, dann #147 bis #149, danach #92 und #93.
+* Die private Übergabe ist noch durch den offenen Branch
+  `agent/diary-2026-12-08` im privaten Journal blockiert.
+
+== Gelesen
+
+* Toolkit-Skills: `slice-issues`, `implement-issue-workflow`,
+  `convergence-check`, `clock-out`.
+* Projekt: `AGENTS.md`, `progress/domaene-und-host.adoc`, ADR-006, ADR-028,
+  `doc-005-questions-and-answers.adoc`, `JdbcTemplateRepository.java`,
+  `FaultyDataSource.java`, `JdbcTemplateRepositoryTest.java`.
+* GitHub: Issues #6, #8, #10, #145 und #151; PRs #144, #150 (Reviews und
+  Kommentare) und #152; `gh pr list`, `gh issue list`.
+* Spring-Data-Doku 4.1: `entity-persistence.html`, `mapping.html`,
+  `commons/reference/4.1/object-mapping.html`, Javadoc von `WritingContext`.
