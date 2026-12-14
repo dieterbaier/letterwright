@@ -14,6 +14,8 @@ derived_from:
 - type: external
   description: 'Owner review of PR #150 on 2026-12-13 (issue #145): ADR-006 accepted; only JPA and Hibernate are excluded, Spring Data JDBC stays an option'
   uri: https://github.com/dieterbaier/letterwright/pull/150
+- type: conversation
+  description: 'Decision of the owner on 2026-12-14 on #146: points in time as epoch milliseconds in every time column; losing parts below a millisecond and worse readability for a DBA are acceptable'
 tags:
 - decision
 - persistence
@@ -112,6 +114,21 @@ owner in PR #150.
   scans, bean names and mapping configuration can be isolated from the host.
   The adapter uses `JdbcClient` because a few tables do not need more, not
   because of a rule.
+
+==== Points in time as epoch milliseconds (#146)
+
+Decided by the owner on 2026-12-14 for the snapshot store (#146) and for every
+later time column, for example of letters (#147).
+
+* A point in time is stored as **epoch milliseconds** in a `bigint` column,
+  not as `timestamp` or `datetime`. A `timestamp` without time zone means
+  something different depending on the session time zone of the connection,
+  and older MariaDB versions update the first `TIMESTAMP` column of a table on
+  their own. A number has neither problem and compares the same way on every
+  database.
+* Parts finer than a millisecond are cut off when storing. A test documents
+  this. The owner considers both this and the worse readability for a database
+  administrator acceptable.
 
 [[adr-006-why-no-spring-data-repository]]
 ==== Why handwritten SQL and not a Spring Data repository
@@ -256,3 +273,6 @@ include::generated/adr-006-datenbankagnostische-persistenz-traceability.adoc[lev
 
 The owner confirmed PostgreSQL and MariaDB for the MVP on 2026-12-11 and
 accepted this ADR on 2026-12-13 in the review of PR #150.
+
+On 2026-12-14 the owner decided with #146 to store points in time as epoch
+milliseconds in every time column.

@@ -92,7 +92,7 @@
       Snapshots of a preview (ADR-007, ADR-021). Only an open snapshot holds its data context; the check constraint makes
       an open one without it, or a consumed one with it, impossible. The foreign keys to both template versions have no
       cascade: a stored snapshot, open or consumed, protects its versions from the cleanup of ADR-028.
-      The expiry is stored as epoch milliseconds, not as a timestamp: the meaning of a timestamp without time zone depends
+      The expiry is stored as epoch milliseconds, not as a timestamp (ADR-006): the meaning of a timestamp without time zone depends
       on the session time zone, and older MariaDB versions update the first TIMESTAMP column of a table on their own.
     -->
     <changeSet id="letterwright-002-snapshots" author="letterwright">
