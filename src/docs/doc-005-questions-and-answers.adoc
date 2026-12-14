@@ -710,7 +710,7 @@ BLOB with port; Vitest; current versions; 80 % for everything; MIT; GitHub Packa
 [[q-arch-005]]
 === Q-ARCH-005: Is handwritten SQL less efficient than a Spring Data repository?
 
-Asked by the owner in the review of PR #150 (2026-12-13), and likely to be
+Question from the owner’s circle in the review of PR #150 (2026-12-13), and likely to be
 asked again.
 
 Answer: Not for a reason that would justify a switch. Both use JDBC prepared
@@ -726,7 +726,7 @@ xref:adr-006-why-no-spring-data-repository[ADR-006, “Why handwritten SQL and n
 [[q-arch-006]]
 === Q-ARCH-006: Is it a dependency cycle when the host uses both the SPI and the API?
 
-Asked by the owner on 2026-12-13 (#151).
+Question from the owner’s circle on 2026-12-13 (#151).
 
 Answer: No. In the source code the dependency always points from the host to
 the library: the host calls the modules `api` and implements the interfaces of
