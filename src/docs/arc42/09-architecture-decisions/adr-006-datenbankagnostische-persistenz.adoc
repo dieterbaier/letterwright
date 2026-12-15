@@ -14,8 +14,9 @@ derived_from:
 - type: external
   description: 'Owner review of PR #150 on 2026-12-13 (issue #145): ADR-006 accepted; only JPA and Hibernate are excluded, Spring Data JDBC stays an option'
   uri: https://github.com/dieterbaier/letterwright/pull/150
-- type: conversation
+- type: external
   description: 'Decision of the owner on 2026-12-14 on #147: the document key from the host is stored without a length limit; searched values are found through an indexed SHA-256 hash and compared in full'
+  uri: https://github.com/dieterbaier/letterwright/issues/147#issuecomment-7708086973
 - type: conversation
   description: 'Decision of the owner on 2026-12-14 on #146: points in time as epoch milliseconds in every time column; losing parts below a millisecond and worse readability for a DBA are acceptable'
 - type: external

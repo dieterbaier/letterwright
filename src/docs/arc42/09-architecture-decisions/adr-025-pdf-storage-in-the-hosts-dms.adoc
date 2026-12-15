@@ -18,8 +18,9 @@ derived_from:
 - type: external
   description: 'Review of the owner on PR #89 (2026-12-01): option 2 accepted, answers to the five open questions, R-010 accepted as residual risk'
   uri: https://github.com/dieterbaier/letterwright/pull/89
-- type: conversation
+- type: external
   description: 'Decision of the owner on 2026-12-14 on #147: the document key is stored without a length limit and found through an indexed hash, like the other values from the host (ADR-006)'
+  uri: https://github.com/dieterbaier/letterwright/issues/147#issuecomment-7708086973
 tags:
 - decision
 - letters
