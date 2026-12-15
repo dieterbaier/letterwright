@@ -38,7 +38,10 @@ import org.springframework.transaction.support.TransactionTemplate;
  * consumption changed the row: of two concurrent saves of the same snapshot, the second waits for the lock of the first
  * and then finds the snapshot consumed. What it reports then it reads with locks as well. A locking read sees the
  * committed letter even in a host transaction whose read view is older; a plain read could miss it there and report
- * the letter as removed. The unique snapshot ID of a letter secures the rule once more.
+ * the letter as removed. The unique snapshot ID of a letter secures the rule once more. If the locked row does not
+ * exist, InnoDB under REPEATABLE READ locks the index gap around it until the host commits; a concurrent save into that
+ * gap waits or, rarely, ends in a deadlock. Either way it is an exception, that is an uncertain outcome, never a wrong
+ * one.
  *
  * <p>Business reference and document key are stored as text without a length limit and found through their
  * {@link SearchHash}; every query compares the full value too.
