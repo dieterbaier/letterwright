@@ -20,8 +20,9 @@ class SearchHashTest {
     }
 
     @Test
-    void countsTheLengthInBytesSoThatUmlautsCannotShiftTheBoundary() {
-        assertThat(SearchHash.of("ä", "b")).isNotEqualTo(SearchHash.of("a", "̈b"));
-        assertThat(SearchHash.of("ä🚗")).hasSize(64).matches("[0-9a-f]{64}");
+    void countsTheLengthInBytesNotInCharacters() {
+        // "ä" is one character but two bytes in UTF-8: printf '2:ä' | shasum -a 256
+        assertThat(SearchHash.of("ä"))
+                .isEqualTo("7a6db0ce95b55a8767f115010bcfbf24f8f61ab2bcab8358a763f0b2018b12f5");
     }
 }
