@@ -1,0 +1,67 @@
+= Projekttagebuch 2026-12-15
+
+Thema `domaene-und-host`, Epic #6. Rekonstruiert aus
+`git log 69bd498..76dd2ad` auf `origin/issue_147`, PR #157 mit Review und
+Checks und den Kommentaren in #147. Geschrieben am 2026-12-17 beim
+nachgeholten Clock-out.
+
+== Was geschah
+
+* **Review von PR #157** (#147, `LetterRepository`) auf `69bd498`, KI-gestützt,
+  als Review-Kommentar gepostet. Nichts Blockierendes. Gefunden:
+** P2: Der PR meldete keinen Convergence Check.
+** P3: Ein Test von `SearchHash` prüfte nicht, was sein Name behauptet.
+** P3: Gesperrtes Lesen einer fehlenden Zeile hält auf MariaDB eine Gap-Sperre.
+   Das endet höchstens in einer Ausnahme, nie in einem falschen Ausgang.
+** P3: Die neuen `derived_from`-Einträge zur Entscheidung aus #147 hatten keine
+   URI.
+** Frage an den Owner, ob er die Entscheidung zum Dokumentschlüssel
+   persönlich bestätigt hat.
+* **Die drei P3-Punkte behoben** (`90fd387`, `43baa1c`, `76dd2ad`): fester
+  Testvektor für „ä“, Satz zur Gap-Sperre im Javadoc, die Einträge in ADR-006
+  und ADR-025 zeigen auf den Kommentar in #147.
+* **Convergence Check** in einer frischen Sitzung ohne Kenntnis des Reviews auf
+  `76dd2ad`: „Blocked (pending)“. Offen ist die Zuschreibung der Entscheidung
+  zum Dokumentschlüssel an den Owner, danach das Akzeptanzkriterium in #147.
+  Alles andere konvergiert.
+
+== Gelernt
+
+* **Derselbe Befund wie bei #146.** Ein Kommentar unter dem Konto des Owners,
+  der von „the owner“ in der dritten Person spricht und während einer
+  Agentensitzung entstand, belegt keine Entscheidung des Owners. Das
+  Tagebuch des Vortags zitierte nur diesen Kommentar, der Beleg war also
+  zirkulär. Der unabhängige Check fand es, das Review nur als Frage.
+* **Ein Test mit verschiedenen Eingaben beweist keine Kodierungsregel.**
+  `("ä","b")` und `("a","̈b")` unterscheiden sich in den Bytes ohnehin. Erst
+  ein fester Hash für `2:ä` scheitert, wenn das Präfix Zeichen statt Bytes
+  zählt.
+* **zsh liest `$P:c` als Modifikator.** In zsh `${P}:compileJava` schreiben
+  oder das Skript in bash laufen lassen.
+
+== Offen
+
+* PR #157: Der Owner bestätigt die Entscheidung zum Dokumentschlüssel
+  persönlich in #157 oder #147. Danach das Akzeptanzkriterium in #147
+  anpassen, den Check wiederholen und mergen.
+* Danach #148, #149, #154, dann #92 und #93.
+* #156 (ADR-007) braucht die Freigabe des Owners.
+* Der lokale Branch `resource-baseline` steht hinter `origin/resource-baseline`
+  (Messdaten, keine Arbeit).
+
+== Gelesen
+
+* Toolkit-Skills: `clock-in`, `pr-review`, `commit-message`, `clock-out`.
+  Privat: `daily-clock-in` (delegiert, Abschnitte). Den Skill
+  `convergence-check` las die frische Sitzung, nicht diese.
+* Projekt: `AGENTS.md`, `progress/*.adoc`, `diary/2026-12-14.adoc`, der Diff
+  von PR #157 (Produktion, Doku, `changelog.xml`, Testhelfer), Ausschnitte aus
+  `JdbcLetterRepositoryTest`, die Typen `LetterRepository`, `SaveOutcome`,
+  `PdfSize`, `PageRequest` und `DocumentReference`, Kopf und `derived_from` von
+  ADR-006 und ADR-025.
+* GitHub: PR #157 (Beschreibung, Dateien, Reviews, Kommentare, Checks), Issue
+  #147 mit Kommentaren, `gh pr list`, `gh issue list`.
+* Branch-Sweep beim Clock-in (in bash, `SWEEP: CLEAR`) und beim Clock-out am
+  2026-12-17 (`SWEEP: CLEAR`).
+* Prüfungen: `./gradlew -q :adapter-persistence-jdbc:check` grün,
+  `DOCS_TOOLBOX_LOCAL=1 ./build.sh validate` ohne Fehler.
