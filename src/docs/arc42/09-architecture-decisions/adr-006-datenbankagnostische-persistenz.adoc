@@ -14,6 +14,9 @@ derived_from:
 - type: external
   description: 'Owner review of PR #150 on 2026-12-13 (issue #145): ADR-006 accepted; only JPA and Hibernate are excluded, Spring Data JDBC stays an option'
   uri: https://github.com/dieterbaier/letterwright/pull/150
+- type: external
+  description: 'Decision of the owner on 2026-12-14 on #147: the document key from the host is stored without a length limit; searched values are found through an indexed SHA-256 hash and compared in full'
+  uri: https://github.com/dieterbaier/letterwright/issues/147#issuecomment-7708086973
 - type: conversation
   description: 'Decision of the owner on 2026-12-14 on #146: points in time as epoch milliseconds in every time column; losing parts below a millisecond and worse readability for a DBA are acceptable'
 - type: external
@@ -133,7 +136,7 @@ later time column, for example of letters (#147).
   this. The owner considers both this and the worse readability for a database
   administrator acceptable.
 
-==== Values from the host without a length limit (#146)
+==== Values from the host without a length limit (#146, #147)
 
 Recommended by an AI-assisted review of PR #155 and confirmed personally by
 the owner on 2026-12-14, for snapshots (#146) and letters (#147). "Without a
@@ -146,9 +149,17 @@ values.
   blank. The schema therefore stores them as `clob`, without a length limit:
   with `varchar(255)` a valid value of 256 characters would fail on insert. A
   test stores such values on both databases and reads them back unchanged.
-* A table that has to search or sort by these values, such as the overview of
-  letters for a reference (#147), cannot index a `clob` directly on MariaDB.
-  #147 settles how, without introducing a length limit on the host's values.
+* A table that has to search by these values cannot index a `clob` directly
+  on MariaDB. Settled with #147: next to each searched value there is a
+  `char(64)` column with the SHA-256 of the value, and the index covers that
+  column. Several parts, such as type and ID of a reference, are hashed with
+  their lengths in front, so that the same characters split differently give a
+  different hash. Every query compares the full value as well, so a hash
+  collision can never match a wrong row; a test forges a matching hash and
+  finds nothing.
+* The document key of a letter is a value from the host too and follows the
+  same rule (owner, 2026-12-14, #147; addendum in
+  xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]).
 
 [[adr-006-why-no-spring-data-repository]]
 ==== Why handwritten SQL and not a Spring Data repository
@@ -299,3 +310,5 @@ milliseconds in every time column.
 On the same day the owner personally confirmed the recommendation of an
 AI-assisted review of PR #155 to store values from the host without a length
 limit, also for letters.
+With #147 the owner decided that the document key from the host follows the same
+rule, and that searched values are found through an indexed hash.
