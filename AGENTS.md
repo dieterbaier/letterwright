@@ -122,6 +122,57 @@ thin routing wrappers instead of hand-writing them:
 - Put OpenAI skill UI metadata under `adapters/openai/<skill-name>/openai.yaml`.
 - Run `node scripts/check-agent-adapters.js` in CI to fail on stale adapters.
 
+## Proportionate specification and review pilot
+
+Apply this policy before analysis, implementation, PR review and convergence.
+Tracking and observations: https://github.com/dieterbaier/letterwright/issues/159.
+Upstream consolidation: https://github.com/docs-as-code-toolkit/architecture-knowledge-toolkit/issues/118.
+
+This is an explicit temporary project override of the toolkit's ADR skill,
+ADR writing guide and semantic contract **only for mandatory Pugh matrices**:
+a concise qualitative comparison may replace the matrix when it preserves the
+decision rationale; explain that choice in the ADR. Keep genuine alternatives
+and their trade-offs; do not invent alternatives to fill a template. All other
+toolkit rules continue to apply.
+
+- Assess architecture impact on every relevant change. Create or extend an
+  artifact only for a concrete affected concern; cite existing coverage when
+  sufficient. This does not waive mandatory artifacts for significant decisions.
+- Resolve architecture-shaping constraints and high-risk unknowns before the
+  affected implementation. Defer reversible implementation details until that
+  slice; record any material open question and its decision trigger in the issue.
+- Keep an ADR's current decision, reasons, alternatives and consequences directly
+  readable. Maintained technical contracts belong in concepts, work steps in
+  issues, and review history in linked discussions. Preserve lifecycle rules:
+  do not rewrite an accepted decision or relax requirements to make a check pass.
+- Classify each review finding as **blocker**, **improvement**, or **new
+  requirement**, separately from severity and convergence disposition. A blocker
+  cites an existing requirement/contract or an evidenced correctness, security
+  or regression risk. Newly discovered serious defects may block even when the
+  acceptance criteria omitted them. Improvements do not block by themselves.
+- A new requirement needs an explicit owner scope decision. Do not silently add
+  it to acceptance criteria or implement it merely to end successive reviews.
+  Existing unmet obligations remain blockers. Use the toolkit's convergence
+  result states, finding dispositions and blocker kinds unchanged.
+- Distinguish a quality target from its evidence: implemented, partially verified
+  or outstanding. Name the check and its next verification step where missing;
+  neither an unexecuted check nor a green unrelated test proves fulfillment.
+- Preserve quality gates, behavioral specifications/test bridges, traceability,
+  human acceptance and independent review requirements.
+
+Use the first three eligible implementation PRs opened after this policy merges
+as the observation sample; this policy PR does not count. Eligible means product
+feature, behavior-changing fix or refactoring. Register each PR in the tracking
+issue at opening, use the earliest three registrations, and add one short note
+at completion about review rounds, errors prevented or discovered late, and
+documentation rework/effort. Use the existing issue; create no reporting file.
+
+After the third PR, summarize there and request the owner's retain/adjust/stop
+decision. The policy continues pending that decision. Remove this temporary
+override when equivalent upstream rules are verified in the toolkit actually
+resolved by this project, or when the owner explicitly ends it; do not silently
+change a toolkit pin or vendored tooling as part of this pilot.
+
 ## Projektspezifische Regeln (letterwright)
 
 - Das Toolkit ist als Git-Submodule unter `tools/architecture-knowledge-toolkit`
