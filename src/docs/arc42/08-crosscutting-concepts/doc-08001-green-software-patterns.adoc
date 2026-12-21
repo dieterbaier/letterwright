@@ -1,0 +1,328 @@
+---
+id: DOC-08001-green-software-patterns
+type: Document
+title: 'Sustainability: Green Software Patterns'
+status: draft
+owner: 'Architecture'
+created: '2026-12-21'
+reviewed: false
+generated: false
+summary: 'Evaluation of the Green Software Patterns catalog 2.0 for the roles Solution Architect and Software Engineer, linked to QG-006, its quality scenarios and the ADRs; the patterns give reasons and measures, the quality scenarios and budgets stay the binding check.'
+derived_from:
+- type: external
+  description: 'Issue #153: evaluate and anchor Green Software Patterns 2.0 for letterwright'
+  uri: https://github.com/dieterbaier/letterwright/issues/153
+- type: external
+  description: 'Green Software Patterns catalog of the Green Software Foundation, retrieved 2026-12-21'
+  uri: https://patterns.greensoftware.foundation/
+tags:
+- concepts
+- sustainability
+relations:
+- type: refines
+  target: DOC-08000-crosscutting-concepts
+  status: proposed
+  rationale: 'This detail page elaborates the crosscutting concepts with the sustainability measures.'
+metadata_version: '1.0'
+---
+[[green-software-patterns]]
+== Sustainability: Green Software Patterns
+
+Drafted with AI assistance on 2026-12-21 (issue #153); not yet reviewed by the
+owner.
+
+The https://patterns.greensoftware.foundation/[Green Software Patterns catalog]
+of the Green Software Foundation (GSF) collects measures that reduce the
+energy, hardware and emissions of software. This section records which of
+them matter for letterwright and where the project already decides or checks
+them.
+
+[[green-software-patterns-layers]]
+=== Reasons and Measures versus the Binding Check
+
+The two layers have different jobs:
+
+* *The GSF patterns are the layer of reasons and measures.* A pattern explains
+  why a design choice saves resources and suggests what to do. It is a
+  recommendation, not a requirement of letterwright.
+* *The quality scenarios and budgets are the binding layer of verification.*
+  Whether letterwright is sparing enough is decided only by
+  xref:qg-006-sustainability[QG-006] with
+  xref:qs-015-backend-resource-consumption[QS-015] to
+  xref:qs-019-carbon-estimate-per-letter[QS-019]: the functional unit of one
+  letter life cycle, the reference loads, the baseline of `main`, the
+  absolute budgets and the resource gate of
+  xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029].
+
+From this follows:
+
+* A pattern marked _implemented_ below is not evidence that QG-006 is met.
+  Only a measured value of a quality scenario within its tolerance and budget
+  is.
+* A pattern never changes a budget, a tolerance or a gate on its own. Such a
+  change follows the rules of
+  xref:adr-027-tools-for-resource-measurement-and-carbon-estimate[ADR-027] and
+  xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029].
+* The catalog is not a checklist that a pull request has to work through. It
+  is consulted when a decision on resources is made, and when the evaluation
+  below is renewed.
+* The carbon estimate per letter stays the model-based estimate of
+  xref:qs-019-carbon-estimate-per-letter[QS-019] (issue #118). The patterns add
+  no calculation of their own.
+
+[[green-software-patterns-scope]]
+=== Catalog State and Scope of the Evaluation
+
+[cols="1,3", options="header"]
+|===
+| Item | Value
+| Source | https://patterns.greensoftware.foundation/[patterns.greensoftware.foundation],
+  pages per role under `/personas/`
+| Catalog version | Patterns 2.0, release
+  https://github.com/Green-Software-Foundation/green-software-patterns/releases/tag/v2.0.0[v2.0.0]
+  of 2026-05-18. The website showed the state of the `main` branch of the
+  catalog repository at commit `3216152` of 2026-11-20, 69 commits after
+  v2.0.0.
+| Retrieved | 2026-12-21
+| Introduction | https://greensoftware.foundation/articles/green-software-patterns-catalog-from-vision-to-patterns-20/[Green Software Patterns Catalog: from vision to Patterns 2.0]
+| Roles evaluated | _Solution Architect_ (16 patterns) and _Software Engineer_
+  (11 patterns). The catalog has no role _Software Architect_; Solution
+  Architect is the closest. Two patterns belong to both roles, so 25 patterns
+  were evaluated.
+| Roles not evaluated | The other eight roles, among them _Front End Engineer_
+  and _DevOps Engineer_. Their patterns are not part of issue #153.
+|===
+
+To renew the evaluation, compare the pattern lists of the two role pages with
+the table below and evaluate only new or changed patterns. Record the new
+retrieval date and catalog state in the table above.
+
+The status of a pattern is one of:
+
+* *Implemented:* a decision exists and is realized in code or in the
+  pipeline. The column _Evidence_ says whether a check proves it yet.
+* *Planned:* a decision or quality scenario exists, and the realization is
+  tracked in an open issue.
+* *Applicable, open:* the pattern applies, but no decision or quality
+  scenario covers it yet. Such a pattern is a gap for the owner to decide
+  (issue #153).
+* *Not applicable:* the pattern does not fit letterwright, for the reason
+  given.
+
+[[green-software-patterns-applicable]]
+=== Applicable Patterns
+
+[cols="3,2,2,5,4", options="header"]
+|===
+| Pattern (phase, role) | Status | Relates to | Consequence for letterwright | Evidence
+
+| https://patterns.greensoftware.foundation/architecture/system-topology/implement-stateless-design[Implement stateless design]
+  (Architecture, Solution Architect)
+| Implemented
+| xref:adr-001-einbettbare-bibliothek[ADR-001],
+  xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007],
+  xref:adr-026-transport-and-verification-of-pdfs[ADR-026],
+  xref:qs-015-backend-resource-consumption[QS-015]
+| The library keeps no session state in the JVM of the host. The data state
+  between preview and saving is a snapshot in the host's database that
+  expires after 30 minutes. A PDF is held in memory only for one operation and
+  bounded by its stored size; temporary files are not used.
+| Snapshot store realized (`JdbcSnapshotStore`, issue #146). The heap per
+  operation is measured only with QS-015 (issue #115); until then outstanding.
+
+| https://patterns.greensoftware.foundation/development/media-and-code-efficiency/use-compiled-languages[Use compiled languages]
+  (Development, Software Engineer)
+| Implemented
+| xref:adr-009-build-monorepo-und-versionen[ADR-009],
+  xref:adr-004-rendering-pipeline-fuer-vorschau-und-pdf[ADR-004],
+  xref:qs-015-backend-resource-consumption[QS-015],
+  xref:qs-016-preview-resource-consumption-in-the-browser[QS-016]
+| The backend is Java, compiled to bytecode and run by the JIT compiler of
+  the host's JVM. JavaScript runs only where the browser requires it, for the
+  components and for pagination with Paged.js. The choice was made for the
+  platform of the hosts, not for sustainability; it is recorded here because
+  it fulfils the pattern.
+| No check of its own. The consumption that results is checked by QS-015 and
+  QS-016 (issues #115, #140), both outstanding.
+
+| https://patterns.greensoftware.foundation/development/data-handling/reduce-transmitted-data[Reduce transmitted data]
+  (Development, Software Engineer)
+| Implemented in part, rest planned
+| xref:qs-017-transferred-bytes[QS-017],
+  xref:adr-026-transport-and-verification-of-pdfs[ADR-026],
+  xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]
+| The size of the frontend bundle has a gate against the baseline. A repeated
+  preview transfers only its content. A PDF crosses each boundary as a stream
+  and is delivered once, checked against size and checksum.
+| Bundle size: measured and gated since issue #139. Bytes of the preview:
+  outstanding (issue #140).
+
+| https://patterns.greensoftware.foundation/development/data-handling/cache-static-data[Cache static data]
+  (Development, Software Engineer)
+| Planned
+| xref:qs-017-transferred-bytes[QS-017]
+| Frontend, fonts and assets are delivered versioned with
+  `Cache-Control: immutable`; the warm preview loads them from the browser
+  cache without a request. Caching inside the backend, for example of fonts
+  or templates, is a detail of the rendering pipeline (issue #7); its effect
+  shows in the CPU time and allocation of
+  xref:qs-015-backend-resource-consumption[QS-015].
+| Outstanding: the cold and warm preview of QS-017 is measured with issue
+  #140.
+
+| https://patterns.greensoftware.foundation/operations/resource-lifecycle/delete-or-auto-expire-unused-storage[Delete or auto-expire unused storage]
+  (Operations, Software Engineer)
+| Planned
+| xref:qs-018-growth-of-database-and-template-versions[QS-018],
+  xref:adr-007-versionierung-und-unveraenderlichkeit[ADR-007],
+  xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028],
+  xref:r-012-cleanup-removes-template-data-still-needed[R-012]
+| Expired snapshots are deleted, template versions without protection are
+  removed 90 days after they became eligible, and images are stored once per
+  content hash. The pattern's condition that nothing still needed is lost is
+  the risk R-012, held down by foreign keys and the conditional removal.
+  Saved letters are never removed by the library; their retention is the
+  host's.
+| Outstanding: deleting expired snapshots (issue #154), cleanup and growth
+  measurement of QS-018 (issue #117).
+
+| https://patterns.greensoftware.foundation/operations/resource-lifecycle/remove-unused-assets[Remove unused assets]
+  (Operations, Software Engineer)
+| Applicable, open
+| xref:qg-006-sustainability[QG-006],
+  xref:qs-019-carbon-estimate-per-letter[QS-019]
+| The library has no cloud resources of its own. The pipeline belongs to the
+  system boundary of QG-006, and it keeps test, coverage and measurement
+  reports as artifacts for the default of 90 days. No quality scenario or
+  decision covers how long the pipeline keeps them; QS-019 reports only the
+  runner minutes.
+| None. On 2026-12-21 the repository held 1128 artifacts with a retention of
+  90 days.
+|===
+
+[[green-software-patterns-not-applicable]]
+=== Patterns Not Applicable
+
+Most patterns of the two roles address a service that its owner deploys and
+operates, or AI workloads. letterwright is neither: it is a library in the
+JVM and the page of a host application
+(xref:adr-001-einbettbare-bibliothek[ADR-001]). It has no deployment,
+infrastructure or scaling of its own, makes no remote calls itself and uses no
+AI models. Where a pattern addresses the host, letterwright's share is the
+consumption per letter that QS-015 to QS-018 bound; the host can size its
+infrastructure with these values.
+
+[cols="3,6", options="header"]
+|===
+| Pattern (phase, role) | Reason
+
+| https://patterns.greensoftware.foundation/requirements/match-slo[Match your service level objectives to business needs]
+  (Requirements, both roles)
+| letterwright has no availability of its own; it is available when the host
+  is. The response times of xref:qs-012-erzeugungsdauer[QS-012] are already
+  set by the needs of the clerk, and
+  xref:qg-009-efficiency[QG-009] ranks below QG-006.
+
+| https://patterns.greensoftware.foundation/architecture/system-topology/containerize-your-workload-where-applicable[Containerize your workloads]
+  (Architecture, Solution Architect)
+| No workload of its own: the library runs in the process of the host
+  (xref:adr-001-einbettbare-bibliothek[ADR-001]). How the host is deployed is
+  the host's decision.
+
+| https://patterns.greensoftware.foundation/architecture/system-topology/scale-logical-components-independently[Scale logical components independently]
+  (Architecture, Solution Architect)
+| A separate service was rejected in
+  xref:adr-001-einbettbare-bibliothek[ADR-001]; there are no components to
+  scale independently.
+
+| https://patterns.greensoftware.foundation/architecture/technology-selection/use-serverless[Use serverless cloud services]
+  (Architecture, Solution Architect)
+| No deployment of its own (ADR-001). The library uses the database and the
+  document storage of the host.
+
+| https://patterns.greensoftware.foundation/architecture/system-topology/queue-non-urgent-requests[Queue non-urgent processing requests]
+  (Architecture, Solution Architect)
+| Preview, saving and download are requested by a clerk who waits for them,
+  and saving runs in the host's transaction
+  (xref:adr-023-speichern-in-einer-transaktion-des-hosts[ADR-023]). The only
+  work that can wait, deleting expired snapshots and cleaning up template
+  versions, is decided as periodic jobs of the library (ADR-007,
+  xref:adr-028-cleanup-and-deduplication-of-template-versions[ADR-028];
+  issues #154, #117).
+
+| https://patterns.greensoftware.foundation/development/minimizing-deployed-environments[Minimize the total number of deployed environments]
+  (Development, Solution Architect)
+| letterwright deploys no environments; the host decides on its own. The
+  project's pipeline runs only the affected jobs
+  (xref:adr-029-resource-gate-and-path-filter-in-the-build[ADR-029]) and
+  publishes the documentation only from `main`.
+
+| https://patterns.greensoftware.foundation/development/use-async-instead-of-sync[Use asynchronous network calls instead of synchronous]
+  (Development, Software Engineer)
+| The library makes no network calls itself. Placeholder data, permissions
+  and document storage are Java calls to ports the host implements, inside
+  the host's transaction (ADR-023). Whether the host's adapter calls a remote
+  system, and how, is the host's decision.
+
+| https://patterns.greensoftware.foundation/operations/capacity-management/use-circuit-breaker[Use circuit breaker patterns]
+  (Operations, Software Engineer)
+| The only possibly remote system, the host's document management system, is
+  reached through the host's implementation of the SPI
+  (xref:adr-025-pdf-storage-in-the-hosts-dms[ADR-025]). Whether calls to it
+  are cut off while it is unreachable is decided in that implementation, so a
+  circuit breaker belongs to the host's adapter, not to the library.
+
+| https://patterns.greensoftware.foundation/operations/capacity-management/match-cpu-capacity-to-average-and-peak-utilization[Match CPU capacity to average and peak utilization]
+  (Operations, Solution Architect)
+| Capacity is provisioned by the host. letterwright bounds its CPU time per
+  operation, also for 10 parallel operations
+  (xref:qs-015-backend-resource-consumption[QS-015]).
+
+| https://patterns.greensoftware.foundation/operations/capacity-management/scale-infrastructure-with-user-load[Scale infrastructure with user load]
+  (Operations, Solution Architect)
+| No infrastructure of its own; scaling is the host's.
+
+| https://patterns.greensoftware.foundation/operations/capacity-management/scale-kubernetes-workloads-based-on-events[Scale Kubernetes workloads based on relevant demand metrics]
+  (Operations, Solution Architect)
+| No workload of its own; scaling is the host's.
+
+| https://patterns.greensoftware.foundation/operations/resource-lifecycle/optimise-storage-resource-utilisation[Optimise storage utilization]
+  (Operations, Solution Architect)
+| The storage units belong to the host's database and document management
+  system. letterwright's share is to store little, bounded by
+  xref:qs-018-growth-of-database-and-template-versions[QS-018].
+
+| https://patterns.greensoftware.foundation/architecture/system-topology/serverless-model-development[Adopt serverless architecture for AI/ML workload processes]
+  (Architecture, Solution Architect)
+.7+| letterwright uses no AI or machine learning models. These patterns apply
+  only to AI workloads. That the project is developed with the help of AI
+  agents lies outside the system boundary of QG-006 (backend, preview,
+  frontend bundle and pipeline).
+
+| https://patterns.greensoftware.foundation/architecture/system-topology/run-ai-models-edge[Run AI models at the edge]
+  (Architecture, Solution Architect)
+
+| https://patterns.greensoftware.foundation/architecture/system-topology/efficient-hardware-ai-workloads[Select efficient accelerators and instance types for AI workloads]
+  (Architecture, Solution Architect)
+
+| https://patterns.greensoftware.foundation/architecture/system-topology/on-demand-execution-ai-agent-workloads[Use on-demand execution for AI and agent workloads]
+  (Architecture, Software Engineer)
+
+| https://patterns.greensoftware.foundation/development/right-sized-energy-efficient-ai-models[Use right-sized and energy-efficient AI models]
+  (Development, both roles)
+
+| https://patterns.greensoftware.foundation/development/optimize-agent-orchestration-reduce-model-calls[Optimize agent orchestration to reduce unnecessary model calls]
+  (Development, Software Engineer)
+
+| https://patterns.greensoftware.foundation/operations/carbon-aware-ai-scheduling[Use carbon-aware scheduling and region selection for AI workloads]
+  (Operations, Solution Architect)
+|===
+
+[[green-software-patterns-summary]]
+=== Summary
+
+Of the 25 patterns, 3 are implemented (one of them in part), 2 are planned,
+1 is applicable and open, and 19 are not applicable. All patterns that apply
+are covered by QG-006 and at least one quality scenario or decision. The one
+open pattern concerns the retention of pipeline artifacts; whether it becomes
+a requirement is a decision of the owner.
