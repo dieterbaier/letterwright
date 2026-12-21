@@ -7,7 +7,7 @@ owner: 'Architecture'
 created: '2026-11-14'
 reviewed: true
 generated: false
-summary: 'Threat model, security, testing, observability, error handling, accessibility, domain model with aggregates and state lifecycles, and placeholders.'
+summary: 'Threat model, security, testing, observability, error handling, accessibility, domain model with aggregates and state lifecycles, placeholders, and the sustainability measures from the Green Software Patterns.'
 tags:
 - arc42
 - concepts
@@ -337,3 +337,5 @@ letter visible.
 Syntax `${pfad.zum.wert}`, defaults, repeat and condition blocks; missing
 values stay visible (xref:adr-008-platzhaltersprache[ADR-008]). The host
 provides values already formatted.
+
+include::generated/doc-08000-crosscutting-concepts-includes.adoc[]
