@@ -16,8 +16,9 @@ beantwortet, ob ein Schreiben auf ein PDF verweist (#100). Die Persistenz (#6)
 ist in #145 bis #149 und #154 geschnitten. Gemergt sind die Grundlage mit
 Liquibase, Spring JDBC und dem `TemplateRepository` (#145, ADR-006 angenommen)
 und der `SnapshotStore` (#146). Das `LetterRepository` (#147) liegt als PR #157
-vor: Review und Convergence Check sind gelaufen, die CI ist grün. Der Merge
-wartet auf die persönliche Bestätigung des Owners zum Dokumentschlüssel. Offen sind #148, #149 und #154, danach #92 und #93, außerdem der
+vor: Der Owner hat die Entscheidung zum Dokumentschlüssel am 2026-12-17
+persönlich in #157 bestätigt, und der Convergence Check auf `76dd2ad` ist
+„Converged“. Es fehlt nur der Merge. Offen sind #148, #149 und #154, danach #92 und #93, außerdem der
 schmale BOM-Export (#32).
 
 == The plan
@@ -66,7 +67,7 @@ Commit und Rollback der Java-API braucht.
 * [x] Persistenzgrundlage mit Liquibase und Spring JDBC, `TemplateRepository`, ADR-006 angenommen (PR #150): #145
 * [x] Kein Abhängigkeitszyklus zwischen Host, SPI und API (Q-ARCH-006, PR #152): #151
 * [x] `SnapshotStore` mit Zustand und Ablauf; Zeitpunkte als Epoch-Millisekunden, Werte vom Host ohne Längengrenze (PR #155, ADR-006): #146
-* [ ] `LetterRepository` mit atomarem Speichern, Abfragen und den Datenbanktests von `refersTo` aus #100 (PR #157, wartet auf die Bestätigung des Owners): #147
+* [ ] `LetterRepository` mit atomarem Speichern, Abfragen und den Datenbanktests von `refersTo` aus #100 (PR #157, konvergiert, wartet auf den Merge): #147
 * [ ] `DocumentStore` in der Datenbank über Streams, Rückfall ohne `DocumentStorage`: #148
 * [ ] Persistenz im Starter verdrahten, ohne die JPA des Hosts zu berühren: #149
 * [ ] Abgelaufene Snapshots per Job im Starter löschen, Intervall konfigurierbar (braucht #149): #154
@@ -134,11 +135,6 @@ QS-014, Verdrahtung der Anwendungsfälle).
 * ADR-007 sagt, der Snapshot speichere nur den Hash des Datenkontexts; Fachmodell,
   ADR-021 und Schema halten den ganzen Kontext. Korrektur braucht die Freigabe
   des Owners: #156.
-* PR #157: Die Entscheidung „Dokumentschlüssel ohne eigene Längengrenze, gefunden
-  über einen indexierten Hash“ steht in ADR-006 und ADR-025 als Entscheidung des
-  Owners. Belegt ist sie nur durch den Kommentar in #147. Der Owner bestätigt sie
-  persönlich in #157 oder #147, danach wird das Akzeptanzkriterium in #147
-  angepasst und der Convergence Check wiederholt.
 
 == Checks
 
