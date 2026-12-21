@@ -187,6 +187,12 @@ consumption over that life cycle and its trend against the baseline instead
 of a limit under load, and the build reported next to it. It is ranked above
 response time (xref:qg-009-efficiency[QG-009]).
 
+The patterns of the Green Software Foundation give reasons and measures for
+this goal; the scenarios below and their budgets are the binding check. A
+pattern neither proves the goal nor changes a budget. Which patterns apply,
+and where letterwright already decides or checks them, is in
+xref:green-software-patterns[Sustainability: Green Software Patterns].
+
 *Scenarios:*
 
 * xref:qs-015-backend-resource-consumption[QS-015]: CPU time, allocation and heap of the backend stay within baseline and budget.
